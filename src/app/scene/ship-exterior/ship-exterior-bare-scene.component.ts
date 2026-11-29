@@ -19,6 +19,7 @@ import {
   OnDestroy,
   OnInit,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -26,7 +27,7 @@ import Stats from 'stats-gl';
 import { AsteroidScanDetailPanel } from '../../component/asteroid-scan-detail-panel';
 import { locale } from '../../i18n/locale';
 import { GENERIC_EXPLORATION_MISSION_ID } from '../../mission/generic-exploration-ship-exterior-mission';
-import { resolveMissionScenePlugin } from '../../mission/mission-scene-plugin';import {
+import {
   createInitialMissionGateState,
   resolveShipExteriorMission,
   type ShipExteriorMissionGateState,
@@ -84,16 +85,12 @@ import {
 } from './ship-exterior-bootstrap-controller';
 import { mapLocalCelestialBodiesToSamples } from './ship-exterior-local-body-samples';
 import {
-  seedColdBootAsteroids as resolveColdBootAsteroidSamples,
-  type ShipExteriorColdBootAsteroidSeedIntent,
-} from './ship-exterior-cold-boot-asteroid-seed';
-import {
   buildShipExteriorHotkeyBindings,
   SHIP_EXTERIOR_HOTKEY_ACTION_ROW_KEYS,
   type ShipExteriorHotkeyBinding,
   type ShipExteriorHotkeyFlashKey,
 } from './ship-exterior-hotkey-bindings';
-import { ShipExteriorInputAdapter } from './ship-exterior-input-adapter';
+import { isShipExteriorInteractiveTarget, ShipExteriorInputAdapter } from './ship-exterior-input-adapter';
 import { ShipExteriorLaunchController } from './ship-exterior-launch-controller';
 import { collectShipExteriorRouteFeeds } from './ship-exterior-route-feed-adapter';
 import {
@@ -150,6 +147,7 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
   protected readonly showDebugButton = isDevMode();
   protected readonly t = locale.shipExterior.debugDrawer;
   protected readonly emptyStateText = locale.shipExterior.emptyState;
+  protected readonly keyboardText = locale.shipExterior.keyboard;
   /**
    * Overlay shown when the viewport would otherwise render an empty starfield, so the
    * player gets an explanation instead of a blank scene.
@@ -162,11 +160,10 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
       return { title: this.emptyStateText.noShipTitle, detail: this.emptyStateText.noShipDetail };
     }
 
-    if (this.usesScriptedSeeding()) {
+    const localBodies = this.localBodiesState();
+    if (this.localBodiesContextKey !== this.activeContextKey()) {
       return null;
     }
-
-    const localBodies = this.localBodiesState();
     if (localBodies?.status === 'unavailable') {
       return {
         title: this.emptyStateText.sensorsUnavailableTitle,
@@ -203,6 +200,7 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
   private readonly missionPublicationDisposers = new Map<string, () => void>();
 
   readonly canvasHost = viewChild.required<ElementRef<HTMLDivElement>>('canvasHost');
+  readonly keyboardControlsActive = signal(false);
   readonly debugButton = viewChild<ElementRef<HTMLButtonElement>>('debugButton');
   readonly debugDrawer = viewChild<ElementRef<HTMLElement>>('debugDrawer');
   // CHANGE ANCHOR: reactive scene state
@@ -365,6 +363,7 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     const activeShip = this.sessionService.activeShip();
     return buildShipExteriorHotkeyBindings({
       hasActiveContext: active !== undefined,
+      keyboardControlsActive: this.keyboardControlsActive(),
       flightModeEnabled: active?.flightModeEnabled() ?? false,
       pointerLocked: active?.flightPointerLocked() ?? false,
       rightMouseHeld: this.rightMouseHeld(),
@@ -395,14 +394,10 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
   private readonly activeMissionId = computed(
     () => this.navigationMissionContext()?.missionId?.trim() || GENERIC_EXPLORATION_MISSION_ID,
   );
-  private readonly missionScenePlugin = computed(() => resolveMissionScenePlugin(this.activeMissionId()));
-  /**
-   * Scripted cold-boot onboarding is the only flow permitted to fabricate asteroids
-   * client-side. Every other mission hydrates from backend local-body sweeps.
-   */
   private readonly usesScriptedSeeding = computed(() => this.activeMissionId() === FIRST_TARGET_MISSION_ID);
   private readonly localBodiesState = signal<ShipExteriorLocalBodiesResult | null>(null);
-  private readonly pendingColdBootAsteroidSeedIntent = signal<ShipExteriorColdBootAsteroidSeedIntent | null>(null);
+  private localBodiesContextKey: string | null = null;
+  private appliedLocalBodiesResult: ShipExteriorLocalBodiesResult | null = null;
   private readonly bootstrapController = new ShipExteriorBootstrapController({
     missionId: FIRST_TARGET_MISSION_ID,
     sessionService: this.sessionService,
@@ -413,28 +408,25 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     getPreferredShipId: () => this.sessionService.activeShip()?.id?.trim() ?? null,
     getLaunchSeedHint: () => null,
     updateTargetingCapabilityFromShipList: () => undefined,
-    emitColdBootAsteroidSeedIntent: (intent) => {
-      this.pendingColdBootAsteroidSeedIntent.set(intent);
-    },
+    emitColdBootAsteroidSeedIntent: () => appLogger.warn('Ignoring obsolete client asteroid seed intent.'),
     getDetectionRangeKm: () => this.resolveDetectionRangeKm(),
     emitLocalCelestialBodies: (result) => {
+      const shipId = this.sessionService.activeShip()?.id?.trim();
+      this.localBodiesContextKey = shipId ? buildShipSceneContextKey({
+        playerName: this.navigationPlayerName(),
+        characterId: this.navigationCharacterId(),
+        shipId,
+      }) : null;
       this.localBodiesState.set(result);
-      this.applyLocalCelestialBodies(result);
     },
   });
-  private readonly coldBootAsteroidSeedEffect = effect(() => {
+  private readonly localBodiesEffect = effect(() => {
     this.activeContextKey();
-    // Re-evaluate whenever the context list changes so a seed intent that
-    // arrives before any scene context exists (e.g. on a hard refresh, while
-    // ship/session data is still loading) is retried once a context appears
-    // instead of being silently dropped.
     this.contexts();
-    const intent = this.pendingColdBootAsteroidSeedIntent();
-    if (!intent) {
-      return;
+    const result = this.localBodiesState();
+    if (result && result !== this.appliedLocalBodiesResult) {
+      untracked(() => this.applyLocalCelestialBodies(result));
     }
-
-    this.applyPendingColdBootAsteroidSeedIntent(intent);
   });
   private readonly floatingDebrisController = new FloatingDebrisController({
     socketService: this.shipExteriorSocketService,
@@ -477,10 +469,10 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
       onWindowMouseMove: (event) => this.onWindowMouseMove(event),
       onSocketCorrelationWarning: (event) => this.onSocketCorrelationWarning(event),
       onPointerLockChange: () => this.onPointerLockChange(),
-      onWindowBlur: () => this.releasePilotInput(),
+      onWindowBlur: () => this.deactivateKeyboardControls(true),
       onVisibilityChange: () => {
         if (document.hidden) {
-          this.releasePilotInput();
+          this.deactivateKeyboardControls(true);
         }
       },
     },
@@ -700,7 +692,7 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
       return;
     }
 
-    this.releasePilotInput();
+    this.deactivateKeyboardControls();
     this.debugDrawerOpen.set(true);
     afterNextRender(() => this.debugDrawer()?.nativeElement.focus(), { injector: this.injector });
   }
@@ -879,26 +871,6 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     return this.registry.getAllContexts()[0] ?? null;
   }
 
-  private applyPendingColdBootAsteroidSeedIntent(intent: ShipExteriorColdBootAsteroidSeedIntent): void {
-    const targetContext = this.resolveSeedTargetContext();
-    if (!targetContext) {
-      // Keep the intent pending: no scene context exists yet (e.g. ship/session
-      // data is still loading after a hard refresh). The effect re-runs when
-      // contexts() changes, so the intent will be applied once a context exists
-      // instead of being dropped.
-      return;
-    }
-
-    const samples = resolveColdBootAsteroidSamples(intent, this.missionScenePlugin().seedPolicy);
-    targetContext.setAsteroidSamples(samples);
-    this.activateContext(targetContext.contextKey);
-    if (intent.kind !== 'fallback') {
-      this.asteroidPersistenceService.persistSeededAsteroidsAsUnscanned(samples, intent);
-    }
-    this.pendingColdBootAsteroidSeedIntent.set(null);
-    this.bumpAsteroidRevision();
-  }
-
   private resolveNavigationIdentity(): void {
     const { playerName, characterId, missionContext } = this.navigationStateReader.resolve(this.router);
 
@@ -916,6 +888,21 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
   }
 
   private onWindowPointerDown(event: PointerEvent): void {
+    const host = this.canvasHost().nativeElement;
+    if (
+      !(event.target instanceof Node) ||
+      !host.contains(event.target) ||
+      isShipExteriorInteractiveTarget(event.target) ||
+      event.composedPath().some(isShipExteriorInteractiveTarget)
+    ) {
+      this.deactivateKeyboardControls(true);
+      return;
+    }
+    if (document.hidden || !document.hasFocus()) {
+      return;
+    }
+    host.focus({ preventScroll: true });
+    this.keyboardControlsActive.set(true);
     const active = this.registry.getActiveContext();
     if (
       !active ||
@@ -963,6 +950,26 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     }
     this.handledKeyboardEvents.add(event);
 
+    if (event.code === 'Escape' && this.debugDrawerOpen() && this.isDebugDrawerEvent(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeDebugDrawer();
+      return;
+    }
+
+    if (
+      event.defaultPrevented ||
+      !this.keyboardControlsActive() ||
+      event.composedPath().some(isShipExteriorInteractiveTarget) ||
+      isShipExteriorInteractiveTarget(event.target) ||
+      isShipExteriorInteractiveTarget(document.activeElement) ||
+      (!this.hasViewportFocus(document.activeElement) && !this.registry.getActiveContext()?.flightPointerLocked()) ||
+      document.hidden ||
+      !document.hasFocus()
+    ) {
+      return;
+    }
+
     if (event.code === 'Escape') {
       if (this.debugDrawerOpen()) {
         event.preventDefault();
@@ -981,11 +988,8 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
       return;
     }
 
-    if (document.hidden || !document.hasFocus()) {
-      return;
-    }
     const active = this.registry.getActiveContext();
-    if (!active) {
+    if (!active || active.isPaused()) {
       return;
     }
 
@@ -1018,10 +1022,6 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     }
     this.handledKeyboardEvents.add(event);
 
-    if (this.isDebugDrawerEvent(event)) {
-      return;
-    }
-
     this.heldHotkeyCodes.update((held) => {
       if (!held.has(event.code)) {
         return held;
@@ -1036,6 +1036,37 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
   private isDebugDrawerEvent(event: KeyboardEvent): boolean {
     const target = event.target;
     return target instanceof Node && (this.debugDrawer()?.nativeElement.contains(target) ?? false);
+  }
+
+  protected onViewportFocusIn(event: FocusEvent): void {
+    if (this.hasViewportFocus(event.target) && !event.composedPath().some(isShipExteriorInteractiveTarget)) {
+      this.keyboardControlsActive.set(true);
+    } else {
+      this.deactivateKeyboardControls();
+    }
+  }
+
+  protected onViewportFocusOut(event: FocusEvent): void {
+    if (!this.hasViewportFocus(event.relatedTarget)) {
+      this.deactivateKeyboardControls();
+    }
+  }
+
+  private hasViewportFocus(target: EventTarget | null): boolean {
+    return (
+      target instanceof Node &&
+      this.canvasHost().nativeElement.contains(target) &&
+      !isShipExteriorInteractiveTarget(target)
+    );
+  }
+
+  private deactivateKeyboardControls(blurViewport = false): void {
+    this.keyboardControlsActive.set(false);
+    this.releasePilotInput();
+    const focused = document.activeElement;
+    if (blurViewport && this.hasViewportFocus(focused) && focused instanceof HTMLElement) {
+      focused.blur();
+    }
   }
 
   private onWindowMouseMove(event: MouseEvent): void {
@@ -1082,7 +1113,13 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     }
     if (active?.flightPointerLocked()) {
       // A lock request can finish after blur or a context switch.
-      if (!this.pointerLockRequested || document.hidden || !document.hasFocus() || active.isPaused()) {
+      if (
+        !this.pointerLockRequested ||
+        !this.keyboardControlsActive() ||
+        document.hidden ||
+        !document.hasFocus() ||
+        active.isPaused()
+      ) {
         this.releasePilotInput();
         return;
       }
@@ -1597,12 +1634,8 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
    * substituting fabricated asteroids.
    */
   private applyLocalCelestialBodies(result: ShipExteriorLocalBodiesResult): void {
-    if (this.usesScriptedSeeding()) {
-      return;
-    }
-
     const targetContext = this.resolveSeedTargetContext();
-    if (!targetContext) {
+    if (!targetContext || targetContext.contextKey !== this.localBodiesContextKey) {
       return;
     }
 
@@ -1610,6 +1643,7 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     const samples =
       result.status === 'loaded' && center ? mapLocalCelestialBodiesToSamples(result.bodies, center) : [];
 
+    this.appliedLocalBodiesResult = result;
     targetContext.setAsteroidSamples(samples);
     this.activateContext(targetContext.contextKey);
     this.bumpAsteroidRevision();
@@ -1768,20 +1802,6 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
   private ensureContextAsteroidSamplesForMissionProgress(
     context: ShipSceneContext,
   ): readonly ShipSceneAsteroidSample[] {
-    const existing = context.getAsteroidSamples();
-    if (existing.length > 0) {
-      return existing;
-    }
-
-    // Only scripted onboarding may invent contacts; every other mission renders
-    // exactly what the backend reported, so an empty sweep stays empty.
-    if (!this.usesScriptedSeeding()) {
-      return existing;
-    }
-
-    const fallbackSamples = resolveColdBootAsteroidSamples({ kind: 'fallback' }, this.missionScenePlugin().seedPolicy);
-    context.setAsteroidSamples(fallbackSamples);
-    this.bumpRuntimeRevision();
     return context.getAsteroidSamples();
   }
 

@@ -1,6 +1,7 @@
 import { Page } from '@playwright/test';
 
-export type SocketEventHandler = (data: unknown) => { event: string; data: unknown } | null;
+type SocketEventResponse = { event: string; data: unknown } | null;
+export type SocketEventHandler = (data: unknown) => SocketEventResponse | Promise<SocketEventResponse>;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -23,6 +24,39 @@ function withRequestCorrelation(responseData: unknown, requestData: unknown): un
   }
 
   return enriched;
+}
+
+const PAGED_LIST_ITEM_KEYS: Record<string, string> = {
+  'celestial-body-list-response': 'celestialBodies',
+  'solar-system-list-response': 'solarSystems',
+  'star-list-response': 'stars',
+};
+
+/**
+ * Emulates Forge offset paging for list fixtures that predate it: when a successful
+ * response omits `total`, the fixture array is treated as the full result set and
+ * sliced by the request's `offset`/`limit` (default 100, clamped to 500).
+ * Fixtures that set `total` themselves are passed through untouched.
+ */
+function withPagedListDefaults(responseEvent: string, responseData: unknown, requestData: unknown): unknown {
+  const itemsKey = PAGED_LIST_ITEM_KEYS[responseEvent];
+  if (!itemsKey || !isObject(responseData) || responseData['success'] !== true || responseData['total'] != null) {
+    return responseData;
+  }
+  const allItems = Array.isArray(responseData[itemsKey]) ? (responseData[itemsKey] as unknown[]) : [];
+  const request = isObject(requestData) ? requestData : {};
+  const offset = typeof request['offset'] === 'number' && request['offset'] >= 0 ? Math.floor(request['offset']) : 0;
+  const requestedLimit =
+    typeof request['limit'] === 'number' && request['limit'] >= 1 ? Math.floor(request['limit']) : 100;
+  const limit = Math.min(requestedLimit, 500);
+  return {
+    ...responseData,
+    [itemsKey]: allItems.slice(offset, offset + limit),
+    total: allItems.length,
+    offset,
+    limit,
+    hasMore: offset + limit < allItems.length,
+  };
 }
 
 function buildDefaultResponse(eventName: string, eventData: unknown): { event: string; data: unknown } | null {
@@ -244,35 +278,42 @@ export class SocketIOMock {
 
           if (packet.startsWith('42')) {
             // Client emitting a socket.io event
+            let parsed: [string, unknown];
             try {
-              const [eventName, eventData] = JSON.parse(packet.slice(2)) as [string, unknown];
-              if (this.debugEnabled) {
-                console.log(`[socket-mock] client event: ${eventName} data=${JSON.stringify(eventData)}`);
-              }
-              const handler = this.handlers.get(eventName);
-              if (handler) {
-                const response = handler(eventData);
-                if (response !== null) {
-                  const responseData = withRequestCorrelation(response.data, eventData);
-                  if (this.debugEnabled) {
-                    console.log(`[socket-mock] auto response: ${response.event}`);
-                  }
-                  this.push(response.event, responseData);
+              parsed = JSON.parse(packet.slice(2)) as [string, unknown];
+            } catch (error) {
+              console.error('[socket-mock] Malformed event packet.', error);
+              continue;
+            }
+            const [eventName, eventData] = parsed;
+            if (this.debugEnabled) {
+              console.log(`[socket-mock] client event: ${eventName} data=${JSON.stringify(eventData)}`);
+            }
+            const handler = this.handlers.get(eventName);
+            if (handler) {
+              const response = await handler(eventData);
+              if (response !== null) {
+                const responseData = withPagedListDefaults(
+                  response.event,
+                  withRequestCorrelation(response.data, eventData),
+                  eventData,
+                );
+                if (this.debugEnabled) {
+                  console.log(`[socket-mock] auto response: ${response.event}`);
                 }
-              } else {
-                const response = buildDefaultResponse(eventName, eventData);
-                if (response !== null) {
-                  const responseData = withRequestCorrelation(response.data, eventData);
-                  if (this.debugEnabled) {
-                    console.log(`[socket-mock] default response: ${response.event}`);
-                  }
-                  this.push(response.event, responseData);
-                } else if (this.debugEnabled) {
-                  console.log(`[socket-mock] no handler registered for event: ${eventName}`);
-                }
+                this.push(response.event, responseData);
               }
-            } catch {
-              // ignore malformed packets
+            } else {
+              const response = buildDefaultResponse(eventName, eventData);
+              if (response !== null) {
+                const responseData = withRequestCorrelation(response.data, eventData);
+                if (this.debugEnabled) {
+                  console.log(`[socket-mock] default response: ${response.event}`);
+                }
+                this.push(response.event, responseData);
+              } else if (this.debugEnabled) {
+                console.log(`[socket-mock] no handler registered for event: ${eventName}`);
+              }
             }
           }
         }

@@ -1,9 +1,12 @@
 import { AsteroidMaterialProfile } from './asteroid-materials';
 import type { CatalogIdentity } from './catalog-identity';
 import type { CanonicalBodyType, SurfaceArchetype } from './celestial-classification';
+import type { PagedListResponseMetadata } from './paged-list';
 import type {
   CanonicalViewerBodyOrbitalElements,
+  ViewerBodyDiscovery,
   ViewerBodyPhysicalCatalog,
+  ViewerBodyRings,
   ViewerBodyVisualization,
 } from './solar-system-get';
 import { MotionState, ObservabilityState, PhysicalState, SpatialState } from './spatial';
@@ -25,8 +28,10 @@ export interface CelestialBodyListRequest {
   correlationSource?: string;
   requestIdentity?: CelestialBodyListRequestIdentity;
   solarSystemId: string;
-  positionKm: Triple;
-  distanceKm: number;
+  /** Radius-query point; omit together with `distanceKm` for whole-system listing. */
+  positionKm?: Triple;
+  distanceKm?: number;
+  offset?: number;
   limit?: number;
   states?: Array<'unscanned' | 'active' | 'destroyed'>;
   createdByCharacterId?: string;
@@ -54,11 +59,7 @@ export interface CelestialBodyListItem {
     surfacePressurePa?: number | null;
     primaryComponents?: string[];
   } | null;
-  discovery?: {
-    discoveredBy?: string | null;
-    discoveredYear?: number | null;
-    discoveryNotes?: string | null;
-  } | null;
+  discovery?: ViewerBodyDiscovery | null;
   magnitudes?: {
     absoluteMagnitudeH?: number | null;
     apparentMagnitudeMin?: number | null;
@@ -87,9 +88,19 @@ export interface CelestialBodyListItem {
   }>;
   /** Computed distance from the search origin, in kilometres. */
   distanceKm?: number;
+  catalogSource?: string | null;
+  catalogIds?: Record<string, string> | null;
+  catalogName?: string | null;
+  approximateFields?: string[];
+  rings?: ViewerBodyRings | null;
+  status?: string;
+  controversial?: boolean;
+  circumbinary?: boolean;
+  circumbinaryStarIds?: string[];
+  systemRole?: string | null;
 }
 
-export interface CelestialBodyListResponse {
+export interface CelestialBodyListResponse extends PagedListResponseMetadata {
   success: boolean;
   message: string;
   correlationId: string;
