@@ -16,21 +16,22 @@ import { beforeRender, injectStore, NgtArgs } from 'angular-three';
 import { NgtsOrbitControls } from 'angular-three-soba/controls';
 import { BufferGeometry, Color, IcosahedronGeometry, Vector3 } from 'three';
 import { ASTEROID_GENERATOR_VERSION, resolveCelestialAppearance } from '../../model/celestial-appearance';
+import { PLACEHOLDER_BODY_COLOR } from '../../model/celestial-classification';
 import { isValidShipSpatial } from '../../model/math/spatial';
 import type { GasGiantProfile } from '../../model/planet/gas-giant-profile';
-import { deriveBodyGasGiantProfile } from '../gas-giant/body-giant-profile';
 import { coerceShipModel, type ShipSummary } from '../../model/ship-list';
-import type { ViewerBody } from '../../model/solar-system-get';
+import type { SupportedNavigationPositionState, ViewerBody } from '../../model/solar-system-get';
 import type { SolarSystemSummary } from '../../model/solar-system-list';
 import type { StarProfile } from '../../model/star/star-profile';
+import { deriveBodyGasGiantProfile } from '../gas-giant/body-giant-profile';
 import type { GasGiantBandSize } from '../gas-giant/gas-giant-bands';
 import { GasGiantBody, type GasGiantMoonInput } from '../gas-giant/gas-giant-body';
 import { isGasGiantBody } from '../gas-giant/gas-giant-classifier';
 import { GasGiantSettings, toProfileOverrides } from '../gas-giant/gas-giant-settings';
+import type { PlanetSurfaceResult } from '../planet/catalog-surface-loader';
 import { resolveDedicatedAtmosphere } from '../planet/planet-atmosphere';
 import { PlanetAtmosphereLayer } from '../planet/planet-atmosphere-layer';
 import { PlanetCloudLayer } from '../planet/planet-cloud-layer';
-import type { PlanetSurfaceResult } from '../planet/catalog-surface-loader';
 import {
   isTexturableBody,
   proceduralSurfaceHasClouds,
@@ -52,9 +53,7 @@ import {
   type StarLightInput,
   VIEWER_SCENE_STAR_LIGHT_INTENSITY,
 } from './star-lighting';
-import { PLACEHOLDER_BODY_COLOR } from '../../model/celestial-classification';
 import { ViewerBlackHoleRenderer } from './viewer-black-hole-renderer';
-import { ViewerTargetBracket } from './viewer-target-bracket';
 import { type DescriptorRenderProfile, resolveDescriptorRenderProfile } from './viewer-descriptor-selectors';
 import {
   isGateBody,
@@ -80,7 +79,12 @@ import {
   VIEWER_SCENE_UNKNOWN_SHIP_POSITION,
   type ViewerDistanceMode,
 } from './viewer-formatters';
+import type { NavigationGeometryState, NavigationScenePoint } from './viewer-navigation-detour';
+import { ViewerNavigationPreview } from './viewer-navigation-preview';
+import { ViewerNavigationRoute } from './viewer-navigation-route';
 import { ViewerShipMesh } from './viewer-ship-mesh';
+import { ViewerTargetBracket } from './viewer-target-bracket';
+import type { NavigationRouteChoice } from '../../services/navigation-route-selection';
 
 type BodyGeometryKind =
   'sphere' | 'box' | 'icosahedron' | 'octahedron' | 'capsule' | 'cylinder' | 'torus' | 'rock-deformed';
@@ -1070,6 +1074,8 @@ const SYSTEM_VIEW_GIANT_TEXTURE_SIZE: GasGiantBandSize = { width: 512, height: 2
     StationModel,
     ViewerBlackHoleRenderer,
     ViewerTargetBracket,
+    ViewerNavigationPreview,
+    ViewerNavigationRoute,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -1104,6 +1110,20 @@ export class ViewerSystemScene {
   ships = input<ShipSummary[]>([]);
   activeShipId = input<string | null>(null);
   distanceMode = input<ViewerDistanceMode>('proportional');
+  navigationState = input<SupportedNavigationPositionState | null>(null);
+  navigationDestinationLabel = input('');
+  navigationCandidateLabel = input('');
+  navigationRoutePoints = input<NavigationScenePoint[] | null>(null);
+  predictionState = input<NavigationGeometryState | null>(null);
+  predictionRoutePoints = input<NavigationScenePoint[] | null>(null);
+  predictionDestinationLabel = input('');
+  predictionCandidateLabel = input('');
+  routeChoices = input<NavigationRouteChoice[]>([]);
+  selectedRoute = input(0);
+  @Output() routeMarkerSelected = new EventEmitter<string>();
+  @Output() routeIllustrationUnavailableChange = new EventEmitter<boolean>();
+  @Output() predictionDetourUnavailableChange = new EventEmitter<boolean>();
+  @Output() navigationDetourUnavailableChange = new EventEmitter<boolean>();
   @Output() hoveredBodyChange = new EventEmitter<ViewerBody | null>();
   @Output() focusedPlanetChange = new EventEmitter<ViewerBody | null>();
   @Output() zoomLevelChange = new EventEmitter<number>();
@@ -1495,8 +1515,15 @@ export class ViewerSystemScene {
     effect(() => {
       const id = this.targetBodyId();
 
-      // Only react to actual target-id transitions.
       if (id === this.lastProcessedTargetBodyId) {
+        return;
+      }
+      if (id && !resolveTargetScenePosition(id, this.rendered(), this.renderedShips())) {
+        this.lastProcessedTargetBodyId = null;
+        this.activeTargetFlightId.set(null);
+        this.targetedBodyId.set(null);
+        this.cameraTween = null;
+        this.setOrbitControlsEnabled(true);
         return;
       }
       this.lastProcessedTargetBodyId = id;
