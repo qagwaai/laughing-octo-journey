@@ -2,22 +2,30 @@ import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createMockSessionService,
   createMockSocketService,
   type MockSessionService,
   type MockSocketService,
 } from '../../../testing';
+import { setActiveLocaleCode } from '../../i18n/locale';
 import { MARKET_LIST_BY_LOCATION_REQUEST_EVENT, MARKET_LIST_BY_LOCATION_RESPONSE_EVENT } from '../../model/market-list';
 import { SHIP_LIST_BY_OWNER_REQUEST_EVENT, SHIP_LIST_BY_OWNER_RESPONSE_EVENT } from '../../model/ship-list-by-owner';
 import { SHIP_UPSERT_REQUEST_EVENT } from '../../model/ship-upsert';
-import { SOLAR_SYSTEM_GET_REQUEST_EVENT, SOLAR_SYSTEM_GET_RESPONSE_EVENT } from '../../model/solar-system-get';
+import {
+  SOLAR_SYSTEM_GET_REQUEST_EVENT,
+  SOLAR_SYSTEM_GET_RESPONSE_EVENT,
+  type ViewerBody,
+} from '../../model/solar-system-get';
 import { appLogger } from '../../services/logger';
 import { SessionService } from '../../services/session.service';
 import { SocketService } from '../../services/socket.service';
 import { ViewerTargetService } from '../../services/viewer-target.service';
 import ViewerScenePage from './viewer-scene';
+
+// Built at runtime so lint's no-script-url rule does not flag the fixture itself.
+const SCRIPT_URL = ['javascript', 'alert(1)'].join(':');
 
 function setup(navigationState?: Record<string, unknown>, queryParams?: Record<string, string>) {
   const socketService: MockSocketService = createMockSocketService();
@@ -59,6 +67,84 @@ function setup(navigationState?: Record<string, unknown>, queryParams?: Record<s
 }
 
 describe('ViewerScenePage', () => {
+  afterEach(() => setActiveLocaleCode('en'));
+
+  it.each([
+    { source: 'catalog radius', physicalCatalog: { meanRadiusKm: 6_371, estimatedDiameterM: 1 }, expected: '12,742,000.000' },
+    { source: 'gameplay diameter', physical: { estimatedDiameterM: 4_000 }, expected: '4,000.000' },
+    { source: 'unknown size', physicalCatalog: { radiusKm: 0 }, expected: null },
+  ])('shows $source consistently in body facts and the inspector', ({ expected, physicalCatalog, physical }) => {
+    const { component, fixture } = setup({ playerName: 'Pioneer', solarSystemId: 'sol' });
+    const body: ViewerBody = {
+      id: 'earth',
+      bodyType: 'planet',
+      displayName: 'Earth',
+      spatial: { solarSystemId: 'sol', frame: 'barycentric', positionKm: { x: 1, y: 0, z: 0 }, epochMs: 0 },
+      physicalCatalog,
+      physical,
+    };
+    component['bodies'].set([body]);
+    component['isLoading'].set(false);
+    component['onTargetBodyRequest'](body.id);
+    component['inspectTarget']();
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const facts = element.querySelector('[data-testid="viewer-body-facts"]');
+    expect(facts).not.toBeNull();
+    if (expected === null) {
+      expect(facts?.textContent).not.toContain('Diameter');
+    } else {
+      expect(facts?.textContent).toContain(`Diameter (m): ${expected}`);
+    }
+    const diameterRow = Array.from(element.querySelectorAll('.viewer-detail-pane__row')).find(
+      (row) => row.querySelector('.viewer-detail-pane__label')?.textContent?.trim() === 'Diameter (m)',
+    );
+    expect(diameterRow?.querySelector('.viewer-detail-pane__value')?.textContent?.trim()).toBe(expected ?? '—');
+  });
+
+  it.each([
+    { localeCode: 'en', diameter: '462,328.203', orbit: '4,832,768.320' },
+    { localeCode: 'it', diameter: '462.328,203', orbit: '4.832.768,320' },
+  ])('formats diameter and orbit in $localeCode across facts and inspector', ({ localeCode, diameter, orbit }) => {
+    setActiveLocaleCode(localeCode);
+    const { component, fixture } = setup({ playerName: 'Pioneer', solarSystemId: 'sol' });
+    const body: ViewerBody = {
+      id: 'moon',
+      bodyType: 'moon',
+      displayName: 'Moon',
+      spatial: { solarSystemId: 'sol', frame: 'barycentric', positionKm: { x: 1, y: 0, z: 0 }, epochMs: 0 },
+      physicalCatalog: { estimatedDiameterM: 462_328.20332050323 },
+      orbitalElements: {
+        semiMajorAxisKm: 4_832_768.32044095,
+        eccentricity: 0,
+        inclinationDeg: 0,
+        longitudeOfAscendingNodeDeg: 0,
+        argumentOfPeriapsisDeg: 0,
+        meanAnomalyAtEpochDeg: 0,
+        orbitalPeriodSec: 1,
+        epoch: '2026-01-01T00:00:00Z',
+      },
+    };
+    component['bodies'].set([body]);
+    component['isLoading'].set(false);
+    component['onTargetBodyRequest'](body.id);
+    component['inspectTarget']();
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const facts = element.querySelector('[data-testid="viewer-body-facts"]');
+    expect(facts?.textContent).toContain(diameter);
+    expect(facts?.textContent).toContain(orbit);
+    const inspector = element.querySelector('[data-testid="viewer-body-inspector"]');
+    for (const [label, expected] of [['Diameter (m)', diameter], ['Semi-Major Axis (km)', orbit]]) {
+      const row = Array.from(inspector?.querySelectorAll('.viewer-detail-pane__row') ?? []).find(
+        (entry) => entry.querySelector('.viewer-detail-pane__label')?.textContent?.trim() === label,
+      );
+      expect(row?.querySelector('.viewer-detail-pane__value')?.textContent?.trim()).toBe(expected);
+    }
+    expect(body.physicalCatalog?.estimatedDiameterM).toBe(462_328.20332050323);
+    expect(body.orbitalElements?.semiMajorAxisKm).toBe(4_832_768.32044095);
+  });
+
   const filterBodies = [
     { id: 'sun', bodyType: 'star', displayName: 'Sun' },
     { id: 'earth', bodyType: 'planet', displayName: 'Earth' },
@@ -622,13 +708,11 @@ describe('ViewerScenePage', () => {
     expect(component['zoomLevel']()).toBe(100);
   });
 
-  it('lazy-repairs ships with invalid spatial by re-issuing the deterministic upsert', () => {
+  it('does not overwrite ships with invalid spatial and reports unknown position', () => {
     const { component, socketService, fixture } = setup({ playerName: 'Pioneer', solarSystemId: 'sol' });
     const sessionService = TestBed.inject(SessionService) as unknown as MockSessionService;
     sessionService.setActiveCharacter({ id: 'char-1', characterName: 'Nova', level: 5 });
 
-    // Hand the SocketService mock an `upsertShip` spy so the production code's
-    // `socketService.upsertShip(...)` call is observable in this test.
     (socketService as unknown as { upsertShip: ReturnType<typeof vi.fn> }).upsertShip = vi.fn();
 
     const getRequest = socketService.emittedEvents.find((entry) => entry.event === SOLAR_SYSTEM_GET_REQUEST_EVENT)
@@ -677,16 +761,7 @@ describe('ViewerScenePage', () => {
     fixture.detectChanges();
 
     const upsertShipSpy = (socketService as unknown as { upsertShip: ReturnType<typeof vi.fn> }).upsertShip;
-    expect(upsertShipSpy).toHaveBeenCalledTimes(1);
-    const [request] = upsertShipSpy.mock.calls.slice(-1)[0] as [
-      { playerName: string; characterId: string; ship: { id: string; spatial: { positionKm: { x: number } } } },
-    ];
-    expect(request.playerName).toBe('Pioneer');
-    expect(request.characterId).toBe('char-1');
-    expect(request.ship.id).toBe('ship-broken');
-    // Deterministic asteroid-belt placement: magnitude well above the sun-origin floor.
-    const { x, y, z } = request.ship.spatial.positionKm as { x: number; y: number; z: number };
-    expect(Math.hypot(x, y, z)).toBeGreaterThan(1e7);
+    expect(upsertShipSpy).not.toHaveBeenCalled();
     // Ship is still surfaced to the viewer so the unknown-spatial fallback can render it.
     expect(component['ships']().some((s) => s.id === 'ship-broken')).toBe(true);
     expect(component['hasUnknownSpatialShip']()).toBe(true);
@@ -1053,5 +1128,98 @@ describe('ViewerScenePage', () => {
     expect(component['isPlanetTransitioning']()).toBe(false);
     expect((router as unknown as { navigate: ReturnType<typeof vi.fn> }).navigate).not.toHaveBeenCalled();
     vi.useRealTimers();
+  });
+
+  describe('data attribution', () => {
+    const spatial = {
+      solarSystemId: 'exo-55-cnc',
+      frame: 'barycentric' as const,
+      positionKm: { x: 1, y: 0, z: 0 },
+      epochMs: 0,
+    };
+    const exoSystem = {
+      id: 'exo-55-cnc',
+      displayName: '55 Cancri',
+      source: 'exoplanet-catalog' as const,
+      catalogSnapshotDate: '2026-11-01',
+    };
+    const references = Array.from({ length: 7 }, (_, i) => ({
+      label: i === 3 ? '<b>Unsafe</b>' : `Ref ${i}`,
+      url: i === 3 ? SCRIPT_URL : `https://example.org/${i}`,
+    }));
+
+    function setupSystem(solarSystem: Record<string, unknown>) {
+      const result = setup({ playerName: 'Pioneer', solarSystemId: solarSystem['id'], solarSystem });
+      result.component['bodies'].set([
+        { id: 'exo-55-cnc-b', bodyType: 'planet', displayName: '55 Cnc b', spatial, discovery: { references } },
+        { id: 'exo-55-cnc-c', bodyType: 'planet', displayName: '55 Cnc c', spatial },
+      ] as never);
+      result.component['isLoading'].set(false);
+      result.fixture.detectChanges();
+      return result;
+    }
+
+    const query = (fixture: { nativeElement: HTMLElement }, testId: string) =>
+      fixture.nativeElement.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+
+    it('shows exoplanet credits, limitations and the snapshot date in a collapsed About section', () => {
+      const { fixture } = setupSystem(exoSystem);
+      expect(query(fixture, 'viewer-data-as-of')?.textContent).toContain('2026-11-01');
+      const about = query(fixture, 'viewer-about-data') as HTMLDetailsElement;
+      expect(about.open).toBe(false);
+      expect(about.dataset['creditContext']).toBe('exoplanet');
+      const creditIds = Array.from(about.querySelectorAll('[data-credit-id]')).map((el) =>
+        el.getAttribute('data-credit-id'),
+      );
+      expect(creditIds).toEqual(expect.arrayContaining(['A1', 'A8']));
+      expect(creditIds).not.toContain('A10');
+      expect(creditIds).not.toContain('S1');
+      expect(query(fixture, 'viewer-data-limitations')?.querySelectorAll('li')).toHaveLength(7);
+      expect(query(fixture, 'viewer-estimated-explanation')).not.toBeNull();
+    });
+
+    it('shows Sol credits without a snapshot date when the server sends none', () => {
+      const { fixture } = setupSystem({ id: 'sol', displayName: 'Sol', source: 'curated' });
+      expect(query(fixture, 'viewer-data-as-of')).toBeNull();
+      const about = query(fixture, 'viewer-about-data') as HTMLElement;
+      expect(about.dataset['creditContext']).toBe('sol');
+      expect(about.querySelector('[data-credit-id="S1"]')).not.toBeNull();
+      expect(about.querySelector('[data-credit-id="A1"]')).toBeNull();
+    });
+
+    it('renders discovery-first references safely and collapses long lists', () => {
+      const warn = vi.spyOn(appLogger, 'warn').mockImplementation(() => undefined);
+      const { component, fixture } = setupSystem(exoSystem);
+      component['inspectedBodyId'].set('exo-55-cnc-b');
+      fixture.detectChanges();
+
+      const section = query(fixture, 'viewer-inspector-references') as HTMLElement;
+      expect(section).not.toBeNull();
+      let items = section.querySelectorAll('li');
+      expect(items).toHaveLength(5);
+      expect(items[0].getAttribute('data-reference-discovery')).toBe('true');
+      const firstLink = items[0].querySelector('a') as HTMLAnchorElement;
+      expect(firstLink.getAttribute('href')).toBe('https://example.org/0');
+      expect(firstLink.getAttribute('target')).toBe('_blank');
+      expect(firstLink.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(items[3].querySelector('a')).toBeNull();
+      expect(items[3].querySelector('b')).toBeNull();
+      expect(items[3].textContent).toContain('<b>Unsafe</b>');
+      expect(warn).toHaveBeenCalled();
+
+      const toggle = query(fixture, 'viewer-references-toggle') as HTMLButtonElement;
+      expect(toggle.textContent).toContain('7');
+      toggle.click();
+      fixture.detectChanges();
+      items = section.querySelectorAll('li');
+      expect(items).toHaveLength(7);
+
+      component['inspectedBodyId'].set('exo-55-cnc-c');
+      fixture.detectChanges();
+      expect(query(fixture, 'viewer-inspector-references')).toBeNull();
+      component['inspectedBodyId'].set('exo-55-cnc-b');
+      fixture.detectChanges();
+      expect(query(fixture, 'viewer-inspector-references')?.querySelectorAll('li')).toHaveLength(5);
+    });
   });
 });

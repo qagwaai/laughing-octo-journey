@@ -7,7 +7,237 @@
       <p class="viewer-scene-status" role="alert" data-testid="viewer-scene-error">{{ sceneError() }}</p>
       } @else if (!hasSystem()) {
       <p class="viewer-scene-status" data-testid="viewer-scene-empty">{{ t.game.viewer.sceneEmptyStatus }}</p>
-      } @else {
+      } @else { @if (navigationPreview(); as preview) {
+      <section class="viewer-navigation-preview" data-testid="navigation-preview" aria-live="polite">
+        <header class="viewer-navigation-preview__header">
+          <h2>{{ t.game.viewer.navigationPreviewTitle }}</h2>
+          <button type="button" class="viewer-navigation-preview__clear" (click)="clearNavigationPreview()">
+            {{ t.game.viewer.navigationPreviewClear }}
+          </button>
+        </header>
+        @if (preview.selection.solarSystemId === 'sol') {
+        <section data-testid="navigation-route-search" [attr.aria-busy]="routeSearch().status === 'searching'">
+          <h3>{{ t.game.viewer.navigationRouteTitle }}</h3>
+          <label>
+            <input type="checkbox" [checked]="ignoreDriveLimits()" (change)="setIgnoreDriveLimits($event)" />
+            {{ t.game.viewer.navigationRouteIgnoreDriveLimits }}
+          </label>
+          <p>
+            {{ ignoreDriveLimits() ? t.game.viewer.navigationRouteTestProfile :
+            t.game.viewer.navigationRouteDriveProfile }}
+          </p>
+          <p>{{ t.game.viewer.navigationRouteSearchBounds }}</p>
+          <button
+            type="button"
+            class="viewer-navigation-preview__clear"
+            [disabled]="preview.status !== 'ready' || routeSearch().status === 'searching'"
+            (click)="planCalculatedRoute()"
+          >
+            {{ t.game.viewer.navigationRoutePlan }}
+          </button>
+          <p>{{ t.game.viewer.navigationRouteDisclaimer }}</p>
+          @if (routeSearch(); as search) { @if (search.status === 'searching') {
+          <div role="status">
+            <p>{{ t.game.viewer.navigationRouteWorking }}</p>
+            <p>
+              {{ t.game.viewer.navigationRouteProgress.replace('{completed}',
+              search.completed.toString()).replace('{rejected}', search.rejected.toString()) }}
+            </p>
+            <progress [attr.aria-label]="t.game.viewer.navigationRouteWorking"></progress>
+          </div>
+          } @else if (search.status === 'error') {
+          <p role="alert">{{ t.game.viewer.navigationRouteError }} ({{ search.reason }}) {{ search.message }}</p>
+          } @else if (search.status === 'ready') { @if (search.incomplete) {
+          <p role="status">{{ t.game.viewer.navigationRouteIncomplete }}</p>
+          } @if (search.directUnavailable) {
+          <p role="status">{{ t.game.viewer.navigationRouteDirectUnavailable }}</p>
+          } @if (search.rejections.length) {
+          <details>
+            <summary>{{ t.game.viewer.navigationRouteRejected }}</summary>
+            @for (reason of search.rejections; track reason) {
+            <p>{{ reason }}</p>
+            }
+          </details>
+          } @if (search.unfinishedJobIds.length) {
+          <details>
+            <summary>{{ t.game.viewer.navigationRouteUnfinished }}</summary>
+            @for (jobId of search.unfinishedJobIds; track jobId) {
+            <p>{{ jobId }}</p>
+            }
+          </details>
+          } @if (!search.choices.length || (search.choices.length === 1 && search.choices[0].kind === 'direct' &&
+          !search.choices[0].direct.eligible)) {
+          <p>{{ t.game.viewer.navigationRouteNoEligible }}</p>
+          }
+          <div class="navigation-route-choices" data-testid="navigation-route-choices">
+            @for (item of orderedRouteChoices(); track item.index) {
+            <div class="navigation-route-choice">
+              <button
+                type="button"
+                class="viewer-navigation-preview__clear navigation-route-choice__button"
+                [attr.aria-pressed]="search.selected === item.index"
+                (click)="selectCalculatedRoute(item.index)"
+              >
+                @if (item.choice.kind === 'direct') { {{ t.game.viewer.navigationRouteDirect }} } @else { {{
+                t.game.viewer.navigationRouteFlybys }}: @for (body of item.choice.route.prefixBodyIds; track body) { {{
+                routeBodyName(body) }} ({{ item.choice.route.prefixSides[$index] === 1 ? '+' : '−' }}) } }
+              </button>
+              @if (item.choice.kind === 'direct') {
+              <span class="navigation-route-choice__distance">
+                {{ formatNumber(item.choice.direct.distanceKm) }} km
+              </span>
+              <span class="navigation-route-choice__time">{{ routeDuration(item.choice.direct.durationMs) }}</span>
+              <span class="navigation-route-choice__fuel">
+                {{ formatNumber(item.choice.direct.fuelUnits) }} {{ t.game.viewer.navigationRouteFuel }}
+              </span>
+              } @else {
+              <span class="navigation-route-choice__distance">
+                {{ formatNumber(item.choice.route.totalDistanceKm) }} km
+              </span>
+              <span class="navigation-route-choice__time">{{ routeDuration(item.choice.route.totalDurationMs) }}</span>
+              <span class="navigation-route-choice__fuel">
+                {{ formatNumber(item.choice.route.fuelUnits) }} {{ t.game.viewer.navigationRouteFuel }}
+              </span>
+              }
+              <span class="navigation-route-choice__reasons">
+                @for (reason of item.choice.reasons; track reason) { {{ routeReason(reason) }}. }
+              </span>
+              @if (item.choice.kind === 'direct' && !item.choice.direct.eligible) {
+              <span class="navigation-route-choice__ineligible">
+                {{ item.choice.direct.eligibilityReason === 'OUTSIDE_SHIP_LEG_RANGE' ?
+                t.game.viewer.navigationRouteDriveIneligible : t.game.viewer.navigationRouteIneligible }}
+              </span>
+              }
+            </div>
+            }
+          </div>
+          @if (search.choices[search.selected]; as selected) { @if (selected.kind === 'route') {
+          <p>{{ t.game.viewer.navigationRouteIllustration }}</p>
+          @if (routeIllustrationUnavailable()) {
+          <p role="status">{{ t.game.viewer.navigationRouteIllustrationUnavailable }}</p>
+          } } @let assessment = selected.kind === 'direct' ? selected.direct.hazardAssessment :
+          selected.route.hazardAssessment;
+          <h4>{{ t.game.viewer.navigationRouteWarnings }}</h4>
+          @for (marker of assessment.markers; track $index) {
+          <button
+            type="button"
+            class="viewer-navigation-preview__clear"
+            (click)="routeMarker.set(routeBodyName(marker.bodyId) + ': ' + routeHazardType(marker.hazardType) + ' — ' + marker.explanation)"
+          >
+            {{ routeBodyName(marker.bodyId) }}: {{ routeHazardType(marker.hazardType) }}
+          </button>
+          } @if (assessment.unresolvedAssessments.length) {
+          <details class="navigation-route-survey">
+            <summary>
+              <span class="navigation-route-survey__icon" aria-hidden="true">i</span>
+              @if (assessment.surveyStatus !== 'complete') { {{ assessment.surveyStatus === 'unavailable' ?
+              t.game.viewer.navigationRouteSurveyUnavailable : t.game.viewer.navigationRouteSurveyIncomplete }} · } {{
+              t.game.viewer.navigationRouteUnresolvedCount.replace('{count}',
+              assessment.unresolvedAssessments.length.toString()) }}
+            </summary>
+            @for (marker of assessment.unresolvedAssessments; track $index) {
+            <button
+              type="button"
+              class="viewer-navigation-preview__clear"
+              (click)="routeMarker.set(routeBodyName(marker.bodyId) + ': ' + marker.reason)"
+            >
+              {{ routeBodyName(marker.bodyId) }}: {{ t.game.viewer.navigationRouteUnresolved }}
+            </button>
+            }
+          </details>
+          } @else if (assessment.surveyStatus !== 'complete') {
+          <p class="navigation-route-survey" role="status">
+            <span class="navigation-route-survey__icon" aria-hidden="true">i</span>
+            {{ assessment.surveyStatus === 'unavailable' ? t.game.viewer.navigationRouteSurveyUnavailable :
+            t.game.viewer.navigationRouteSurveyIncomplete }}
+          </p>
+          } @if (routeMarker()) {
+          <p role="status">{{ routeMarker() }}</p>
+          } } } }
+        </section>
+        }
+        <p>
+          {{ routeChoices().length ? t.game.viewer.navigationRouteFlightDisclaimer :
+          t.game.viewer.navigationPreviewDisclaimer }}
+        </p>
+        @if (preview.status === 'loading') {
+        <p data-testid="navigation-preview-loading">{{ t.game.viewer.navigationPreviewLoading }}</p>
+        } @else if (preview.status === 'unsupported' || preview.status === 'error') {
+        <p role="alert" data-testid="navigation-preview-error">
+          {{ t.game.viewer.navigationPreviewError }} @if (preview.reason) { ({{ preview.reason }}) }
+        </p>
+        } @else if (preview.status === 'ineligible') {
+        <p role="alert" data-testid="navigation-preview-ineligible">
+          {{ t.game.viewer.navigationPreviewIneligible }} ({{ preview.reason }})
+        </p>
+        } @else {
+        <p>{{ t.game.viewer.navigationPreviewAccessWarning }}</p>
+        @if (preview.state.previewEligibility.status === 'eligible-with-warnings') {
+        <p class="viewer-navigation-preview__warning" data-testid="navigation-clearance-warning">
+          {{ t.game.viewer.navigationPreviewClearanceWarning }}
+        </p>
+        } @for (group of navigationHiddenGroups(); track group) {
+        <p>{{ t.game.viewer.navigationPreviewHiddenGroup.replace('{group}', group) }}</p>
+        }
+        <p>{{ t.game.viewer.navigationPreviewEpochLabel.replace('{epoch}', preview.state.epochMs.toString()) }}</p>
+        @if (!routeChoices().length) { @if (preview.estimate.status === 'ready') {
+        <div class="viewer-navigation-preview__distance" data-testid="navigation-direct-distance">
+          <p>
+            <strong>{{ t.game.viewer.navigationPreviewDistanceLabel }}:</strong>
+            {{ formatNumber(preview.estimate.distanceKm) }} km
+          </p>
+          <p>{{ t.game.viewer.navigationPreviewDistanceDisclaimer }}</p>
+          <p>{{ t.game.viewer.navigationPreviewDurationUnavailable }}</p>
+        </div>
+        } @else {
+        <p
+          class="viewer-navigation-preview__estimate-unavailable"
+          role="status"
+          data-testid="navigation-estimate-unavailable"
+        >
+          {{ t.game.viewer.navigationPreviewEstimateUnavailable }} ({{ preview.estimate.reason }})
+        </p>
+        } } @if (preview.selection.candidateBodyId) {
+        <p class="viewer-navigation-preview__candidate-disclaimer" data-testid="navigation-candidate-disclaimer">
+          {{ t.game.viewer.navigationPreviewCandidateDisclaimer }}
+        </p>
+        } @if (navigationDetour()?.status === 'unavailable') {
+        <p
+          class="viewer-navigation-preview__estimate-unavailable"
+          role="status"
+          data-testid="navigation-detour-unavailable"
+        >
+          {{ t.game.viewer.navigationPreviewDetourUnavailable }}
+        </p>
+        } @if (navigationDetour()?.status === 'detour' && (supportedPrediction() ? navigationPrediction3dUnavailable() :
+        navigationDetour3dUnavailable())) {
+        <p role="status" data-testid="navigation-detour-3d-unavailable">
+          {{ t.game.viewer.navigationPreviewDetour3dUnavailable }}
+        </p>
+        }
+        <div class="viewer-navigation-preview__legend">
+          <span class="viewer-navigation-preview__legend-departure">
+            {{ t.game.viewer.navigationPreviewDepartureLabel }}: {{ preview.selection.shipName }}
+          </span>
+          <span class="viewer-navigation-preview__legend-destination">
+            {{ t.game.viewer.navigationPreviewDestinationLabel }}: {{ preview.selection.destinationName }}
+          </span>
+          @if (preview.selection.candidateBodyId) {
+          <span class="viewer-navigation-preview__legend-candidate">
+            {{ t.game.viewer.navigationPreviewCandidateMarkerLabel }}: {{ navigationCandidateName() }}
+          </span>
+          <span class="viewer-navigation-preview__legend-direct">
+            {{ t.game.viewer.navigationPreviewDirectReferenceLabel }}
+          </span>
+          @if (supportedPrediction()) {
+          <span class="viewer-navigation-prediction__legend">{{ t.game.viewer.navigationPredictionLegend }}</span>
+          } @else if (navigationPrediction().status === 'idle') {
+          <span class="viewer-navigation-preview__legend-route">{{ t.game.viewer.navigationPreviewDetourLabel }}</span>
+          } }
+        </div>
+        }
+      </section>
+      }
       <ngt-canvas [stats]="persistentStatsOptions" shadows [camera]="{ position: [0, 3.5, 28], fov: 55 }">
         <app-viewer-system-scene
           *canvasContent
@@ -16,6 +246,20 @@
           [targetBodyId]="sceneInputs().targetBodyId ?? null"
           [zoomLevel]="zoomLevel()"
           [distanceMode]="distanceMode()"
+          [navigationState]="routeChoices().length ? null : projectedNavigationState()"
+          [navigationDestinationLabel]="navigationDestinationLabel()"
+          [navigationCandidateLabel]="navigationCandidateLabel()"
+          [navigationRoutePoints]="navigationPrediction().status === 'idle' ? navigationRoutePoints() : null"
+          [predictionState]="routeChoices().length ? null : predictionGeometryState()"
+          [predictionRoutePoints]="supportedPrediction() ? navigationRoutePoints() : null"
+          [predictionDestinationLabel]="predictionDestinationLabel()"
+          [predictionCandidateLabel]="predictionCandidateLabel()"
+          (predictionDetourUnavailableChange)="navigationPrediction3dUnavailable.set($event)"
+          (navigationDetourUnavailableChange)="navigationDetour3dUnavailable.set($event)"
+          [routeChoices]="routeChoices()"
+          [selectedRoute]="selectedRouteIndex()"
+          (routeMarkerSelected)="routeMarker.set($event)"
+          (routeIllustrationUnavailableChange)="routeIllustrationUnavailable.set($event)"
           [ships]="sceneInputs().ships ?? []"
           [activeShipId]="sceneInputs().activeShipId ?? null"
           [stationModelAttempt]="stationModelAttempt()"
@@ -36,7 +280,11 @@
         (wheel)="$event.stopPropagation()"
       >
         <h2 class="viewer-info-panel__title">{{ t.game.viewer.infoPanelTitle }}</h2>
-        @if (hasCygnusX1BlackHole()) {
+        @if (snapshotDate(); as date) {
+        <p class="viewer-info-panel__data-as-of" data-testid="viewer-data-as-of">
+          {{ t.game.viewer.dataAsOfLabel.replace('{date}', date) }}
+        </p>
+        } @if (hasCygnusX1BlackHole()) {
         <p data-testid="viewer-black-hole-layout-note">{{ t.game.viewer.cygnusX1VisualizationNote }}</p>
         } @if (blackHoleRendererError()) {
         <p role="alert" data-testid="viewer-black-hole-renderer-error">{{ t.game.viewer.blackHoleHdrUnsupported }}</p>
@@ -63,10 +311,10 @@
         <div class="viewer-body-facts" data-testid="viewer-body-facts">
           @if (body.physicalCatalog?.radiusKm != null) {
           <span>{{ t.game.viewer.planetViewRadiusLabel }}: {{ body.physicalCatalog?.radiusKm }} km</span>
-          } @if (body.physicalCatalog?.estimatedDiameterM != null) {
-          <span>{{ t.game.viewer.detailsColumnDiameter }}: {{ body.physicalCatalog?.estimatedDiameterM }}</span>
+          } @if (catalogDiameterM(body.physicalCatalog, body.physical); as diameterM) {
+          <span>{{ t.game.viewer.detailsColumnDiameter }}: {{ formatNumber(diameterM) }}</span>
           } @if (body.orbitalElements?.semiMajorAxisKm != null) {
-          <span>{{ t.game.viewer.detailsColumnOrbit }}: {{ body.orbitalElements?.semiMajorAxisKm }}</span>
+          <span>{{ t.game.viewer.detailsColumnOrbit }}: {{ formatNumber(body.orbitalElements?.semiMajorAxisKm) }}</span>
           }
         </div>
         } @if (targetBody(); as target) {
@@ -164,7 +412,36 @@
 
         <app-planet-surface-progress [embedded]="true" />
 
-        @if (isDevBuild) {
+        @if (dataCredits(); as credits) {
+        <details
+          class="viewer-about-data viewer-info-panel__section"
+          data-testid="viewer-about-data"
+          [attr.data-credit-context]="credits.context"
+        >
+          <summary>{{ t.game.viewer.aboutDataTitle }}</summary>
+          <h3>{{ t.game.viewer.dataCreditsTitle }}</h3>
+          <app-astronomy-credit-list [credits]="credits.primary" data-testid="viewer-data-credits" />
+          @if (credits.secondary.length) {
+          <h4>{{ t.public.intro.secondaryExoplanetCreditsTitle }}</h4>
+          <app-astronomy-credit-list
+            [credits]="credits.secondary"
+            [secondary]="true"
+            data-testid="viewer-secondary-data-credits"
+          />
+          } @if (credits.context !== 'stellar') {
+          <h3>{{ t.game.viewer.dataLimitationsTitle }}</h3>
+          <ul class="viewer-about-data__limitations" data-testid="viewer-data-limitations">
+            @for (limitation of credits.context === 'sol' ? t.game.viewer.solDataLimitations :
+            t.game.viewer.exoplanetDataLimitations; track $index) {
+            <li>{{ limitation }}</li>
+            }
+          </ul>
+          }
+          <p class="viewer-about-data__estimated" data-testid="viewer-estimated-explanation">
+            {{ t.game.viewer.estimatedValueExplanation }}
+          </p>
+        </details>
+        } @if (isDevBuild) {
         <details class="viewer-qa-panel viewer-info-panel__section" data-testid="viewer-qa-panel">
           <summary>{{ t.game.viewer.qaTitle }}</summary>
           <label class="viewer-qa-panel__toggle">
@@ -235,7 +512,11 @@
             {{ body.displayName }}
             <span class="viewer-detail-pane__type">({{ body.bodyType }})</span>
           </h2>
-          @if (canOpenCloseup(body)) {
+          @if (secondaryCatalogName(body); as catalogName) {
+          <span class="viewer-detail-pane__catalog-name" data-testid="viewer-inspector-catalog-name">
+            {{ catalogName }}
+          </span>
+          } @if (canOpenCloseup(body)) {
           <button
             type="button"
             class="viewer-closeup-button"
@@ -255,7 +536,83 @@
           <span class="viewer-detail-pane__label">ID</span>
           <span class="viewer-detail-pane__value">{{ body.id }}</span>
         </div>
-        @if (viewerQaEnabled() && showEffectiveRenderProfile() && resolveBodyRenderProfile(body); as renderProfile) {
+        @if (hasCatalogMetadata(body)) {
+        <details class="viewer-inspector-section" data-testid="viewer-inspector-catalog" open>
+          <summary>{{ t.game.viewer.catalogSectionTitle }}</summary>
+          @if (body.surfaceArchetype) {
+          <div class="viewer-detail-pane__row">
+            <span class="viewer-detail-pane__label">{{ t.game.viewer.catalogTypeLabel }}</span>
+            <span
+              class="viewer-detail-pane__value"
+              data-testid="viewer-inspector-catalog-type"
+              [attr.title]="isLikelyBodyType(body) ? t.game.viewer.approximateValueTooltip : null"
+            >
+              {{ body.surfaceArchetype }}@if (isLikelyBodyType(body)) { ({{ t.game.viewer.catalogTypeLikely }})}
+            </span>
+          </div>
+          } @if (body.status) {
+          <div class="viewer-detail-pane__row">
+            <span class="viewer-detail-pane__label">{{ t.game.viewer.catalogStatusLabel }}</span>
+            <span class="viewer-detail-pane__value">{{ body.status }}</span>
+          </div>
+          } @if (body.controversial) {
+          <p class="viewer-detail-pane__badge" data-testid="viewer-inspector-disputed">
+            {{ t.game.viewer.catalogDisputedLabel }}
+          </p>
+          } @if (body.circumbinary) {
+          <p class="viewer-detail-pane__badge" data-testid="viewer-inspector-circumbinary">
+            {{ t.game.viewer.catalogCircumbinaryLabel }}
+          </p>
+          } @if (body.rings; as rings) {
+          <div class="viewer-detail-pane__row">
+            <span class="viewer-detail-pane__label">{{ t.game.viewer.catalogRingsLabel }}</span>
+            <span
+              class="viewer-detail-pane__value"
+              data-testid="viewer-inspector-rings"
+              [attr.title]="areRingsApproximate(body) ? t.game.viewer.catalogRingsEstimated : null"
+            >
+              {{ areRingsApproximate(body) ? approximateMark : '' }}{{ rings.innerRadiusKm }}–{{ rings.outerRadiusKm }}
+              km
+            </span>
+          </div>
+          } @if (body.approximateFields?.length) {
+          <p class="viewer-detail-pane__note" data-testid="viewer-inspector-approximate-note">
+            {{ t.game.viewer.approximateValuesNote }}
+          </p>
+          }
+        </details>
+        } @if (inspectedReferences().length) {
+        <details class="viewer-inspector-section" data-testid="viewer-inspector-references" open>
+          <summary>{{ t.game.viewer.referencesTitle }}</summary>
+          <ol class="viewer-references">
+            @for (reference of visibleReferences(); track $index) {
+            <li [attr.data-reference-discovery]="reference.discovery ? 'true' : null">
+              @if (reference.discovery) {
+              <span class="viewer-detail-pane__badge viewer-references__discovery">
+                {{ t.game.viewer.referenceDiscoveryLabel }}
+              </span>
+              } @if (reference.url; as url) {
+              <a [href]="url" target="_blank" rel="noopener noreferrer">{{ reference.label }}</a>
+              } @else {
+              <span data-testid="viewer-reference-unlinked">{{ reference.label }}</span>
+              }
+            </li>
+            }
+          </ol>
+          @if (inspectedReferences().length > referenceCollapseLimit) {
+          <button
+            type="button"
+            class="viewer-references__toggle"
+            data-testid="viewer-references-toggle"
+            [attr.aria-expanded]="referencesExpanded()"
+            (click)="toggleReferences()"
+          >
+            {{ referencesExpanded() ? t.game.viewer.referencesShowFewer :
+            t.game.viewer.referencesShowAll.replace('{count}', '' + inspectedReferences().length) }}
+          </button>
+          }
+        </details>
+        } @if (viewerQaEnabled() && showEffectiveRenderProfile() && resolveBodyRenderProfile(body); as renderProfile) {
         <details class="viewer-inspector-section" data-testid="viewer-inspector-render">
           <summary>{{ t.game.viewer.inspectorRenderTitle }}</summary>
           <div class="viewer-detail-pane__row">
@@ -308,12 +665,16 @@
           } @if (body.physicalCatalog?.meanRadiusKm != null) {
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">{{ t.game.viewer.blackHoleCompanionRadiusLabel }}</span>
-            <span class="viewer-detail-pane__value">{{ body.physicalCatalog?.meanRadiusKm }}</span>
+            <span class="viewer-detail-pane__value" [attr.title]="approximateTitle(body, 'physical.meanRadiusKm')">
+              {{ approximatePrefix(body, 'physical.meanRadiusKm') }}{{ body.physicalCatalog?.meanRadiusKm }}
+            </span>
           </div>
           } @if (body.physicalCatalog?.meanTemperatureK != null) {
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">{{ t.game.viewer.blackHoleCompanionTemperatureLabel }}</span>
-            <span class="viewer-detail-pane__value">{{ body.physicalCatalog?.meanTemperatureK }}</span>
+            <span class="viewer-detail-pane__value" [attr.title]="approximateTitle(body, 'physical.meanTemperatureK')">
+              {{ approximatePrefix(body, 'physical.meanTemperatureK') }}{{ body.physicalCatalog?.meanTemperatureK }}
+            </span>
           </div>
           } @if (body.blackHoleProperties; as blackHole) {
           <div class="viewer-detail-pane__row">
@@ -363,7 +724,13 @@
           } }
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">Planet Type</span>
-            <span class="viewer-detail-pane__value">{{ body.planetType ?? '—' }}</span>
+            <span
+              class="viewer-detail-pane__value"
+              [attr.title]="isLikelyBodyType(body) ? t.game.viewer.approximateValueTooltip : null"
+            >
+              {{ body.planetType ?? '—' }}@if (body.planetType && isLikelyBodyType(body)) { ({{
+              t.game.viewer.catalogTypeLikely }})}
+            </span>
           </div>
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">Color</span>
@@ -375,7 +742,9 @@
           </div>
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">Diameter (m)</span>
-            <span class="viewer-detail-pane__value">{{ body.physicalCatalog?.estimatedDiameterM ?? '—' }}</span>
+            <span class="viewer-detail-pane__value">
+              {{ formatNumber(catalogDiameterM(body.physicalCatalog, body.physical)) }}
+            </span>
           </div>
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">Mass (kg)</span>
@@ -394,33 +763,58 @@
           </div>
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">Semi-Major Axis (km)</span>
-            <span class="viewer-detail-pane__value">{{ body.orbitalElements?.semiMajorAxisKm ?? '—' }}</span>
+            <span class="viewer-detail-pane__value" [attr.title]="approximateTitle(body, 'orbit.semiMajorAxisKm')">
+              {{ approximatePrefix(body, 'orbit.semiMajorAxisKm') }}{{
+              formatNumber(body.orbitalElements?.semiMajorAxisKm) }}
+            </span>
           </div>
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">Eccentricity</span>
-            <span class="viewer-detail-pane__value">{{ body.orbitalElements?.eccentricity ?? '—' }}</span>
+            <span class="viewer-detail-pane__value" [attr.title]="approximateTitle(body, 'orbit.eccentricity')">
+              {{ approximatePrefix(body, 'orbit.eccentricity') }}{{ body.orbitalElements?.eccentricity ?? '—' }}
+            </span>
           </div>
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">Inclination (deg)</span>
-            <span class="viewer-detail-pane__value">{{ body.orbitalElements?.inclinationDeg ?? '—' }}</span>
+            <span class="viewer-detail-pane__value" [attr.title]="approximateTitle(body, 'orbit.inclinationDeg')">
+              {{ approximatePrefix(body, 'orbit.inclinationDeg') }}{{ body.orbitalElements?.inclinationDeg ?? '—' }}
+            </span>
           </div>
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">Longitude Asc. Node (deg)</span>
-            <span class="viewer-detail-pane__value">
-              {{ body.orbitalElements?.longitudeOfAscendingNodeDeg ?? '—' }}
+            <span
+              class="viewer-detail-pane__value"
+              [attr.title]="approximateTitle(body, 'orbit.longitudeOfAscendingNodeDeg')"
+            >
+              {{ approximatePrefix(body, 'orbit.longitudeOfAscendingNodeDeg') }}{{
+              body.orbitalElements?.longitudeOfAscendingNodeDeg ?? '—' }}
             </span>
           </div>
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">Arg. of Periapsis (deg)</span>
-            <span class="viewer-detail-pane__value">{{ body.orbitalElements?.argumentOfPeriapsisDeg ?? '—' }}</span>
+            <span
+              class="viewer-detail-pane__value"
+              [attr.title]="approximateTitle(body, 'orbit.argumentOfPeriapsisDeg')"
+            >
+              {{ approximatePrefix(body, 'orbit.argumentOfPeriapsisDeg') }}{{
+              body.orbitalElements?.argumentOfPeriapsisDeg ?? '—' }}
+            </span>
           </div>
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">Mean Anomaly @ Epoch (deg)</span>
-            <span class="viewer-detail-pane__value">{{ body.orbitalElements?.meanAnomalyAtEpochDeg ?? '—' }}</span>
+            <span
+              class="viewer-detail-pane__value"
+              [attr.title]="approximateTitle(body, 'orbit.meanAnomalyAtEpochDeg')"
+            >
+              {{ approximatePrefix(body, 'orbit.meanAnomalyAtEpochDeg') }}{{ body.orbitalElements?.meanAnomalyAtEpochDeg
+              ?? '—' }}
+            </span>
           </div>
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">Orbital Period (s)</span>
-            <span class="viewer-detail-pane__value">{{ body.orbitalElements?.orbitalPeriodSec ?? '—' }}</span>
+            <span class="viewer-detail-pane__value" [attr.title]="approximateTitle(body, 'orbit.orbitalPeriodSec')">
+              {{ approximatePrefix(body, 'orbit.orbitalPeriodSec') }}{{ body.orbitalElements?.orbitalPeriodSec ?? '—' }}
+            </span>
           </div>
           <div class="viewer-detail-pane__row">
             <span class="viewer-detail-pane__label">Epoch</span>

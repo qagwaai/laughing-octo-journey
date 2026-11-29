@@ -30,28 +30,29 @@ test.describe('Viewer — Solar System List', () => {
 
     // Verify all systems are displayed
     const items = page.locator('.solar-system-item');
-    await expect(items).toHaveCount(4);
-    await expect(viewerPage.systemItemById('cygnus-x1')).toContainText('Cygnus X-1');
-    await expect(viewerPage.systemItemById('cygnus-x1')).toContainText('seeded when selected');
+    await expect(items).toHaveCount(3);
+    await expect(viewerPage.systemItemById('cygnus-x1')).toHaveCount(0);
+    await expect(page.getByTestId('viewer-result-count')).toHaveText('3 of 3 systems within 50 parsecs');
+    await expect(page.getByTestId('viewer-load-more')).toHaveCount(0);
 
     // Verify Sol system displays (use specific span selector to avoid ambiguity)
     const solNameSpan = page.locator('.solar-system-item__name:has-text("Sol")');
     await expect(solNameSpan).toBeVisible();
-    const solItemButton = solNameSpan.locator('..');
-    await expect(solItemButton).toContainText('Distance (pc): 0.00');
+    const solItemButton = solNameSpan.locator('xpath=ancestor::button');
+    await expect(solItemButton.getByTestId('viewer-system-distance')).toHaveText('0.00 pc');
     await expect(solItemButton).toContainText('G2V');
 
     // Verify Alpha Centauri system displays (use specific span selector)
     const alphaCentauriNameSpan = page.locator('.solar-system-item__name:has-text("Alpha Centauri")');
     await expect(alphaCentauriNameSpan).toBeVisible();
-    const alphaCentauriItemButton = alphaCentauriNameSpan.locator('..');
-    await expect(alphaCentauriItemButton).toContainText('Distance (pc): 1.30');
+    const alphaCentauriItemButton = alphaCentauriNameSpan.locator('xpath=ancestor::button');
+    await expect(alphaCentauriItemButton.getByTestId('viewer-system-distance')).toHaveText('1.30 pc');
 
     // Verify Sirius system displays (use specific span selector)
     const siriusNameSpan = page.locator('.solar-system-item__name:has-text("Sirius")');
     await expect(siriusNameSpan).toBeVisible();
-    const siriusItemButton = siriusNameSpan.locator('..');
-    await expect(siriusItemButton).toContainText('Distance (pc): 2.60');
+    const siriusItemButton = siriusNameSpan.locator('xpath=ancestor::button');
+    await expect(siriusItemButton.getByTestId('viewer-system-distance')).toHaveText('2.60 pc');
   });
 
   test('displays loading state while fetching solar systems', async ({ page }) => {
@@ -103,8 +104,8 @@ test.describe('Viewer — Solar System List', () => {
     await expect(page).toHaveURL(/left:game-main/, { timeout: 10000 });
 
     // Register the response handler but delay the response to catch the loading state
-    let resolveResponse: any;
-    const delayedResponse = new Promise((resolve) => {
+    let resolveResponse!: () => void;
+    const delayedResponse = new Promise<void>((resolve) => {
       resolveResponse = resolve;
     });
 
@@ -125,23 +126,188 @@ test.describe('Viewer — Solar System List', () => {
 
     // Resolve the delayed response
     resolveResponse();
+    await expect(viewerPage.loadingState).toHaveCount(0);
+    await expect(viewerPage.systemItemById('sol')).toBeVisible();
   });
 
-  test('keeps the catalog Cygnus X-1 entry available when the distance-limited list is empty', async ({ page }) => {
+  test('shows the empty state without injecting a local Cygnus X-1 entry', async ({ page }) => {
     await setupViewerListTest(page, []);
     const gameShell = new GameShellPage(page);
     const viewerPage = new ViewerPage(page);
 
     await gameShell.openViewer();
 
-    const systemList = viewerPage.systemList;
-    await expect(systemList).toBeVisible();
-    await expect(viewerPage.systemItemById('cygnus-x1')).toBeVisible();
-    await expect(viewerPage.emptyState).toHaveCount(0);
+    await expect(viewerPage.emptyState).toBeVisible();
+    await expect(viewerPage.systemItemById('cygnus-x1')).toHaveCount(0);
   });
 
-  test('requests the on-demand Cygnus system and renders its black-hole group with one companion', async ({ page }) => {
-    const { mock } = await setupViewerListTest(page, []);
+  test('pages with Load more and resets to offset 0 when a filter changes', async ({ page }) => {
+    const systems = Array.from({ length: 25 }, (_, index) => ({
+      id: `sys-${String(index).padStart(3, '0')}`,
+      displayName: `System ${String(index).padStart(3, '0')}`,
+      source: 'procedural',
+      distanceParsec: index / 10,
+    }));
+    const { mock } = await setupViewerListTest(page, systems);
+    const requests: Record<string, unknown>[] = [];
+    mock.on('solar-system-list-request', (request) => {
+      requests.push(request as Record<string, unknown>);
+      return { event: 'solar-system-list-response', data: solarSystemListResponse(systems) };
+    });
+
+    await new GameShellPage(page).openViewer();
+    const items = page.locator('.solar-system-item');
+    await expect(items).toHaveCount(10);
+    await expect(page.getByTestId('viewer-result-count')).toHaveText('10 of 25 systems within 50 parsecs');
+
+    await page.getByTestId('viewer-load-more').click();
+    await expect(items).toHaveCount(20);
+    await page.getByTestId('viewer-load-more').click();
+    await expect(items).toHaveCount(25);
+    await expect(page.getByTestId('viewer-load-more')).toHaveCount(0);
+    expect(requests.map((request) => request['offset'])).toEqual([0, 10, 20]);
+    expect(requests[0]).toEqual(expect.objectContaining({ limit: 10, maxDistanceParsec: 50, sort: 'distance' }));
+
+    await page.getByTestId('viewer-sort').selectOption('name');
+    await expect(items).toHaveCount(10);
+    expect(requests.at(-1)).toEqual(expect.objectContaining({ offset: 0, sort: 'name' }));
+  });
+
+  test('searches beyond the default distance band with short queries', async ({ page }) => {
+    const koi351 = {
+      id: 'exo-koi-351',
+      displayName: 'KOI-351',
+      catalogName: 'Kepler-90',
+      source: 'exoplanet-catalog',
+      distanceParsec: 848.2,
+      distanceApproximate: true,
+      planetCount: 8,
+    };
+    const { mock } = await setupViewerListTest(page, [SOL_SYSTEM]);
+    const requests: Record<string, unknown>[] = [];
+    mock.on('solar-system-list-request', (request) => {
+      const typed = request as Record<string, unknown>;
+      requests.push(typed);
+      return {
+        event: 'solar-system-list-response',
+        data: solarSystemListResponse(typed['search'] ? [koi351] : [SOL_SYSTEM]),
+      };
+    });
+
+    await new GameShellPage(page).openViewer();
+    await expect(page.locator('.solar-system-item')).toHaveCount(1);
+
+    const search = page.getByTestId('viewer-search');
+    await search.fill('KO');
+    await expect(page.getByTestId('viewer-search-all-distances')).toBeVisible();
+    await expect.poll(() => requests.at(-1)?.['search']).toBe('KO');
+    await search.fill('KOI-351');
+    await expect.poll(() => requests.at(-1)?.['search']).toBe('KOI-351');
+    const koiItem = new ViewerPage(page).systemItemById('exo-koi-351');
+    await expect(koiItem).toContainText('Kepler-90');
+    await expect(koiItem).toContainText('\u2248848.20');
+    await expect(page.getByTestId('viewer-max-distance')).toBeDisabled();
+
+    const searchRequest = requests.at(-1)!;
+    expect(searchRequest).toEqual(expect.objectContaining({ search: 'KOI-351', offset: 0 }));
+    expect(searchRequest).not.toHaveProperty('maxDistanceParsec');
+    expect(requests.filter((request) => request['search'] === 'KO')).toHaveLength(1);
+  });
+
+  test('shows contextual data credits, the snapshot date and discovery-first references', async ({
+    page,
+  }, testInfo) => {
+    const snapshotDate = '2026-11-01';
+    const cancri = {
+      id: 'exo-55-cnc',
+      displayName: '55 Cancri',
+      catalogName: '55 Cnc',
+      source: 'exoplanet-catalog',
+      distanceParsec: 12.59,
+      planetCount: 1,
+      catalogSnapshotDate: snapshotDate,
+    };
+    const spatial = {
+      solarSystemId: 'exo-55-cnc',
+      frame: 'barycentric',
+      positionKm: { x: 0, y: 0, z: 0 },
+      epochMs: 1_761_408_000_000,
+    };
+    const star = {
+      id: 'exo-star-55-cnc-a',
+      bodyType: 'star',
+      surfaceArchetype: 'star',
+      displayName: '55 Cnc A',
+      spectralClass: 'K0IV',
+      parentBodyId: null,
+      orbitalElements: null,
+      spatial,
+      state: 'active',
+      composition: { material: 'stellar plasma', rarity: 'Common', textureColor: '#ffd2a1' },
+    };
+    const planet = {
+      id: 'exo-55-cnc-b',
+      bodyType: 'planet',
+      planetType: 'hot-jupiter',
+      surfaceArchetype: 'gas-giant',
+      displayName: '55 Cnc b',
+      parentBodyId: 'exo-star-55-cnc-a',
+      orbitalElements: null,
+      spatial: { ...spatial, positionKm: { x: 1.7e7, y: 0, z: 0 } },
+      state: 'active',
+      composition: { material: 'hydrogen', rarity: 'Common', textureColor: '#d9b38c' },
+      discovery: {
+        references: [
+          { label: 'Butler et al. 1997', url: 'https://ui.adsabs.harvard.edu/abs/1997ApJ...474L.115B' },
+          ...Array.from({ length: 6 }, (_, i) => ({ label: `Follow-up ${i + 1}`, url: `https://example.org/${i}` })),
+        ],
+      },
+    };
+    const { mock } = await setupViewerListTest(page, [cancri]);
+    mock.on('solar-system-get-request', () => ({
+      event: 'solar-system-get-response',
+      data: { success: true, message: 'ok', solarSystem: cancri, stars: [star], bodies: [star, planet] },
+    }));
+
+    await new GameShellPage(page).openViewer();
+    const item = new ViewerPage(page).systemItemById('exo-55-cnc');
+    await expect(item.locator('app-solar-system-name')).toHaveAttribute('title', `Data as of ${snapshotDate}`);
+    await item.getByRole('button').click();
+    await expect(page).toHaveURL(/right:viewer-scene\/exo-55-cnc/);
+
+    await expect(page.getByTestId('viewer-data-as-of')).toHaveText(`Data as of ${snapshotDate}`);
+    const about = page.getByTestId('viewer-about-data');
+    await expect(about).not.toHaveAttribute('open', '');
+    await expect(about).toHaveAttribute('data-credit-context', 'exoplanet');
+    await about.locator('summary').click();
+    await expect(about.locator('[data-credit-id="A1"]')).toBeVisible();
+    await expect(about.locator('[data-credit-id="A10"]')).toHaveCount(0);
+    await expect(about.locator('[data-credit-id="S1"]')).toHaveCount(0);
+    await expect(about.getByTestId('viewer-data-limitations').locator('li')).toHaveCount(7);
+    await page.getByTestId('viewer-info-panel').screenshot({ path: testInfo.outputPath('viewer-data-credits.png') });
+    await page
+      .locator('.details-type-header')
+      .filter({ has: page.locator('.details-type-header__label', { hasText: /^Hot Jupiters$/ }) })
+      .click();
+    await page.locator('tr', { hasText: '55 Cnc b' }).first().locator('button.details-target-btn').click();
+    await page.getByTestId('viewer-inspect-target').click();
+    const references = page.getByTestId('viewer-inspector-references');
+    await expect(references.locator('li')).toHaveCount(5);
+    const discovery = references.locator('li').first();
+    await expect(discovery).toHaveAttribute('data-reference-discovery', 'true');
+    await expect(discovery.getByRole('link')).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(discovery.getByRole('link')).toHaveAttribute('target', '_blank');
+    await references.getByTestId('viewer-references-toggle').click();
+    await expect(references.locator('li')).toHaveCount(7);
+    await page.getByTestId('viewer-body-inspector').screenshot({ path: testInfo.outputPath('viewer-references.png') });
+  });
+
+  test('requests the server-listed Cygnus system and renders its black-hole group with one companion', async ({
+    page,
+  }) => {
+    const { mock } = await setupViewerListTest(page, [
+      { id: 'cygnus-x1', displayName: 'Cygnus X-1', source: 'curated', distanceParsec: null, positionPc: null },
+    ]);
     const requestedSystemIds: string[] = [];
     const blackHole = {
       id: 'cygnus-x1-black-hole',
@@ -349,10 +515,8 @@ test.describe('Viewer — Solar System List', () => {
     const errorState = page.locator('[data-testid="viewer-error"]');
     await expect(errorState).toBeVisible();
     await expect(errorState).toContainText('Database connection error');
-
-    const systemList = viewerPage.systemList;
-    await expect(systemList).toBeVisible();
-    await expect(viewerPage.systemItemById('cygnus-x1')).toBeVisible();
+    await expect(page.getByTestId('viewer-retry')).toBeVisible();
+    await expect(viewerPage.systemItemById('cygnus-x1')).toHaveCount(0);
   });
 
   test('navigates to scene view when system is selected', async ({ page }) => {

@@ -302,9 +302,11 @@ test('hides foreground choices for Cygnus X-1 and restores the selected model fo
 test('reports missing HDR support for the Cygnus X-1 prototype without blocking login', async ({ page }) => {
   await page.addInitScript(() => {
     const original = WebGL2RenderingContext.prototype.getExtension;
-    WebGL2RenderingContext.prototype.getExtension = function (name: string) {
-      return name === 'EXT_color_buffer_float' ? null : original.call(this, name);
-    };
+    WebGL2RenderingContext.prototype.getExtension = new Proxy(original, {
+      apply(target, context, args: [string]) {
+        return args[0] === 'EXT_color_buffer_float' ? null : Reflect.apply(target, context, args);
+      },
+    });
   });
   await page.goto(pinnedSplash('/splash(left:login)', 'demo-cygnus-x1'));
   await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'error');
@@ -777,7 +779,8 @@ test('loads the market-specific station pair and its isolated static fallback', 
       page.evaluate(() => {
         const canvas = document.querySelector('app-root ngt-canvas');
         if (!canvas) throw new Error('Splash canvas is missing.');
-        const api = (window as Window & { ng: { getComponent: (element: Element) => unknown } }).ng;
+        const api = window.ng;
+        if (!api) throw new Error('Angular debug API is unavailable.');
         const component = api.getComponent(canvas) as {
           store: { snapshot: { scene: Scene; camera: PerspectiveCamera } };
         };
@@ -909,6 +912,83 @@ test('renders a pinned gas giant with its own controls and no shader errors', as
   ).toEqual([]);
 });
 
+for (const kind of ['sub-neptune', 'hot-neptune', 'hot-jupiter', 'super-jupiter'] as const) {
+  test(`renders the ${kind} demo as a giant variant without shader errors`, async ({ page }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' || message.type() === 'warning') consoleErrors.push(message.text());
+    });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(pinnedSplash('/splash(left:intro)', `nova-splash-${kind}-01`));
+    const overlay = page.locator('app-splash-overlay section');
+    await expect(overlay).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
+    await expect(overlay).toHaveAttribute('data-planet-kind', kind);
+    await expect(page.getByRole('combobox', { name: 'Giant palette' })).toHaveCount(0);
+    await expect(page.getByRole('slider', { name: /Storm activity/ })).toBeVisible();
+    await expect.poll(() => readSplashGasGiant(page)).toMatchObject({ bodyId: `nova-splash-${kind}-01`, palette: kind });
+    expect(
+      consoleErrors.filter((text) => /Shader Error|not compiled|WebGLProgram|INVALID_OPERATION/i.test(text)),
+    ).toEqual([]);
+  });
+}
+
+test('renders the super-earth demo through the baked surface without clouds or shader errors', async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning') consoleErrors.push(message.text());
+  });
+  await page.goto(pinnedSplash('/splash(left:intro)', 'nova-splash-super-earth-01'));
+  const overlay = page.locator('app-splash-overlay section');
+  await expect(overlay).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
+  await expect(overlay).toHaveAttribute('data-planet-kind', 'super-earth');
+  await expect(page.getByRole('checkbox', { name: 'Terran clouds' })).toHaveCount(0);
+  expect(
+    consoleErrors.filter((text) => /Shader Error|not compiled|WebGLProgram|INVALID_OPERATION/i.test(text)),
+  ).toEqual([]);
+});
+
+for (const { kind, quality, cores, width } of [
+  { kind: 'lava', quality: 'low', cores: 4, width: 1024 },
+  { kind: 'lava', quality: 'standard', cores: 8, width: 2048 },
+  { kind: 'ocean', quality: 'low', cores: 4, width: 1024 },
+  { kind: 'ocean', quality: 'standard', cores: 8, width: 2048 },
+] as const) {
+  test(`renders the ${kind} demo through its dedicated baked surface at ${quality} quality`, async ({ page }, testInfo) => {
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' || message.type() === 'warning') problems.push(message.text());
+    });
+    page.on('pageerror', (error) => problems.push(error.message));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.addInitScript((hardwareConcurrency) => {
+      Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => hardwareConcurrency });
+    }, cores);
+    const bodyId = `nova-splash-${kind}-01`;
+    await page.goto(pinnedSplash('/splash(left:intro)', bodyId));
+    const overlay = page.locator('app-splash-overlay section');
+    await expect(overlay).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
+    await expect(overlay).toHaveAttribute('data-quality', quality);
+    await expect(overlay).toHaveAttribute('data-planet-kind', kind);
+    await expect(page.getByRole('checkbox', { name: 'Terran clouds' })).toHaveCount(0);
+    await expect
+      .poll(() => readSplashPlanetSurface(page, bodyId))
+      .toMatchObject({
+        albedoWidth: width,
+        emissiveWidth: kind === 'lava' ? width : null,
+        childCount: 0,
+      });
+    await page.screenshot({ path: testInfo.outputPath(`${kind}-splash.png`) });
+    await expect(page.getByTestId('splash-body-error')).toHaveCount(0);
+    expect(
+      problems.filter(
+        (text) =>
+          /Shader Error|not compiled|WebGLProgram|INVALID_OPERATION/i.test(text) ||
+          text.includes('[celestial-appearance-fallback]'),
+      ),
+    ).toEqual([]);
+  });
+}
+
 test('previews an unlisted body as a gas giant with splashKind', async ({ page }) => {
   await page.goto(`${pinnedSplash('/splash(left:intro)', 'preview-me')}&splashKind=gas-giant`);
   const overlay = page.locator('app-splash-overlay section');
@@ -1021,6 +1101,32 @@ async function readSplashBodyNames(page: import('@playwright/test').Page): Promi
   });
 }
 
+async function readSplashPlanetSurface(
+  page: import('@playwright/test').Page,
+  bodyId: string,
+): Promise<{ albedoWidth: number | null; emissiveWidth: number | null; childCount: number } | null> {
+  return page.evaluate((id) => {
+    const ng = (window as unknown as { ng: { getComponent: (el: Element | null) => unknown } }).ng;
+    const canvas = ng.getComponent(document.querySelector('ngt-canvas')) as {
+      store: { snapshot: { scene: Scene } };
+    };
+    const mesh = canvas.store.snapshot.scene.getObjectByName(id) as Mesh | undefined;
+    if (!mesh) return null;
+    const material = mesh.material as MeshStandardMaterial;
+    const width = (texture: MeshStandardMaterial['map']): number | null => {
+      const image: unknown = texture?.image;
+      return typeof image === 'object' && image !== null && 'width' in image && typeof image.width === 'number'
+        ? image.width
+        : null;
+    };
+    return {
+      albedoWidth: width(material.map),
+      emissiveWidth: width(material.emissiveMap),
+      childCount: mesh.children.length,
+    };
+  }, bodyId);
+}
+
 /** Resolves once the scene shows the body named by `data-planet` (procedural terran bodies have no named root). */
 async function expectSplashBodySettled(page: import('@playwright/test').Page): Promise<string> {
   const overlay = page.locator('app-splash-overlay section');
@@ -1031,6 +1137,7 @@ async function expectSplashBodySettled(page: import('@playwright/test').Page): P
         const id = (await overlay.getAttribute('data-planet')) ?? '';
         const names = await readSplashBodyNames(page);
         settled = id;
+        if (id === 'sol-saturn') return names.length === 1 && names[0] === 'gas-giant';
         if (id.startsWith('sol-')) return names.length === 1 && names[0] === id;
         if (id.includes('-icy-moon-') || id.includes('-rocky-moon-')) return names.length === 1 && names[0] === id;
         if (id.includes('-star-')) return names.length === 1 && names[0] === 'star';
@@ -1158,9 +1265,13 @@ test('swaps the splash body in place from the overlay picker without reloading t
   await expect.poll(() => readSplashBodyNames(page), { timeout: 30_000 }).toEqual(['sol-earth']);
   await expect(page.getByRole('checkbox', { name: 'Terran clouds' })).toBeVisible();
 
+  await body.selectOption('sol-saturn');
+  await expect(overlay).toHaveAttribute('data-planet', 'sol-saturn');
+  expect(await expectSplashBodySettled(page)).toBe('sol-saturn');
+
   await page.getByRole('button', { name: 'Shuffle' }).click();
   await expect(overlay).toHaveAttribute('data-planet-kind', 'sol');
-  await expect(overlay).not.toHaveAttribute('data-planet', 'sol-earth');
+  await expect(overlay).not.toHaveAttribute('data-planet', 'sol-saturn');
   expect(await expectSplashBodySettled(page)).toMatch(/^sol-/);
   await expect(page.getByTestId('splash-body-error')).toHaveCount(0);
 

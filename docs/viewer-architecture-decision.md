@@ -4,6 +4,185 @@
 
 Accepted (initial MVP).
 
+### Phase 3 route planning: 2026-11-23
+
+The Viewer now offers server-evaluated route choices, per-leg ship-drive
+planning and a bounded "Ignore drive limits" preview. Selected routes use
+assessed straight legs, encounter-time ghost bodies and a separate illustrative
+curve. Advisory badges cluster overlapping warnings; unresolved assessments
+remain in the dialog. Neither planning mode authorizes flight or establishes
+physical safety. See the [navigation handoff](./ship-navigation-2026-11-14.md#phase-3-frontend-closeout-2026-11-23)
+for current behavior, limitations and validation. The Phase 1/2 entries below
+describe their historical closeouts; the manual candidate and scenario-speed
+controls and the X-Y plot have since been removed from the dialog.
+
+### Illustrative moving-target prediction: accepted 2026-11-16
+
+- Phase 2 adds explicit **Calculate prediction** / **Clear prediction** controls.
+  Speed starts blank, requires one selected planet/moon, and must be finite in
+  the inclusive 120–10000 km/s range. It is a scenario assumption, not ship
+  capability. Pending calculations use an indeterminate progress indicator.
+- Consume prediction and navigation state from the same response only,
+  validating association, source revision, basis/model, endpoints, frozen
+  departure, epochs, and diagnostics. Rejections clear future geometry while
+  preserving a valid paired baseline; input changes, timeout, invalid session,
+  and superseded responses cannot revive stale predictions.
+- Green future path/arrival and purple candidate-center markers replace only
+  the blue T0 sweep. Frozen markers, direct reference/distance, ordinary meshes,
+  and camera targeting remain unchanged. The shared display geometry and
+  conservative camera/marker suppression are not physical clearance checks.
+- Display illustrative game time with exact integer epochs/model details.
+  Calendar rendering is not conversion to physical UTC. The constant-speed
+  straight-leg backend timing model does not describe the drawn curve's
+  length, ETA, gravity-assist benefit, safety, fuel use, or travel execution.
+- The owner accepted Phase 2C with no failed review items. Automated evidence
+  was accepted for pending feedback/races too fast to observe live and other
+  documented failure paths. Focused validation passed 94 Vitest tests,
+  three Playwright tests including setup, typecheck, targeted lint, and build.
+  See the [navigation handoff](./ship-navigation-2026-11-14.md) for live results,
+  final formatting/LF checks, evidence boundaries, and deferred Phase 3 scope.
+
+### Ship navigation preview and candidate sweep: accepted 2026-11-15
+
+- Station-only **Plan route to...** uses the explicitly active ship in the
+  same system. The preview consumes one supported `navigationState`, not
+  ordinary stored mesh positions. It leaves the camera and ship unchanged,
+  shows projected-only markers and the navigation epoch, and handles
+  unsupported/ineligible results, access warnings, and stale selections.
+- The direct-distance display uses only the paired estimate from that same
+  response. It is a hypothetical straight-line endpoint distance, not the
+  length of the displayed candidate path. No speed or duration is shown.
+- Selecting one planet/moon adds the user-accepted broad illustrative sweep
+  around its projected marker. A shared
+  [display-geometry helper](../src/app/scene/viewer/viewer-navigation-detour.ts)
+  supplies the [3D overlay](../src/app/scene/viewer/viewer-navigation-preview.ts)
+  after the selected distance-mode mapping. The dialog's X-Y plot was removed
+  on 2026-11-23. The grey direct reference remains separate.
+- The sweep uses explicitly sampled bowed cubic legs and a tangent arc.
+  Final segments avoid the rendered marker bound; camera projection can
+  suppress the 3D detour with an explicit status. This is visual marker
+  avoidance only, not physical clearance or a calculated gravity assist.
+  Catalog radii are not required and no API change was needed.
+- The user accepted the revised appearance with a live projected-Earth /
+  Pluto Orbital Market screenshot. Focused Vitest coverage passed 70 tests;
+  mocked Playwright passed two tests including setup across both distance
+  modes. Typecheck and targeted lint passed. No production build or full
+  regression suite was rerun for the sweep revision.
+- At that closeout, the session paused for the user to commit/push. Future timing,
+  assists, fuel, candidate ranking, and travel execution require separate
+  review and authorization. See the
+  [navigation handoff](./ship-navigation-2026-11-14.md) for exact validation
+  commands, limitations, and resumption decisions. The Phase 2 entry above
+  supersedes the earlier timing deferral.
+
+### Ship Hangar and Viewer navigation: implemented 2026-11-14
+
+- Each owned ship in the selected system has an external-view icon in both
+  grouped and distance-sorted details. Its localized hover text and accessible
+  name identify the ship and destination. The action opens Ship Hangar on the
+  left and ship exterior in the primary scene, selects that ship as active, and
+  uses the same mission-aware navigation as **View Exterior** in the hangar.
+  The shared [navigation service](../src/app/services/ship-exterior-navigation.service.ts)
+  retains valid active-session spatial data when reopening the same ship.
+- Each hangar row offers **View in Star System**. It opens system details on the
+  left and the system viewer on the right, targets that row's ship, and leaves
+  the active ship unchanged. It reveals the ships group if previously hidden
+  and expands its details section. The camera target remains pending until the
+  ship is available in the scene, including when its response arrives late.
+- The return action requires a nonblank ship ID and system ID, barycentric
+  coordinates with finite components, and a position at least 1 km from the
+  origin. It is disabled with localized guidance otherwise. This validates the
+  reported location, not the existence or availability of the system; invalid
+  spatial data may indicate an uninitialized or malformed ship. Existing
+  [viewer repair logic](../src/app/page/game/viewer-data-facade.ts) can attempt
+  a deterministic starter-ship upsert after loading a system.
+- The system-details template's previously reported Prettier failure was fixed.
+
+#### Validation and handoff
+
+- `npm run test:spec -- src/app/page/game/ship-hangar.vitest.ts src/app/page/game/solar-system-details.vitest.ts src/app/page/game/viewer-scene.vitest.ts src/app/scene/viewer/viewer-system-scene.vitest.ts`:
+  passed, 156 tests.
+- `npx playwright test e2e/tests/viewer-ships.spec.ts --grep "opens an owned ship in the hangar" --reporter=line`:
+  passed, including setup. The round trip verifies the hidden-ships case and a
+  delayed ship response, including the target and camera position.
+- `npm run build`, `npm run typecheck`, targeted ESLint, and Prettier checks
+  for the changed HTML/CSS passed.
+- [Actions run 43503424140](https://github.com/qagwaai/laughing-octo-journey/actions/runs/43503424140)
+  recorded five persistent viewer E2E failures and two tests that passed on
+  retry. The five persistent failures were updated for current formatting,
+  paging, tooltip, and naming behavior. The focused command below passed all
+  five tests plus setup; it does not establish a full-suite or new CI result.
+
+  ```powershell
+  npx playwright test e2e/tests/viewer-controls-after-target.spec.ts e2e/tests/viewer-list.spec.ts e2e/tests/viewer-naming.spec.ts --grep "inspects a target in a persistent|loads and displays solar system|pages with Load more|shows contextual data credits|list and get preserve exact" --workers=1 --reporter=line
+  ```
+
+The user intends to commit and push. The full Playwright suite and a new Actions
+run have not been executed for this session.
+
+### Diameter resolution and localized measurements: accepted 2026-11-13
+
+The user accepted the diameter and number-formatting changes in the Stellar
+Viewer. The user will commit and push the session changes.
+
+#### Diameter selection
+
+The listing previously read only `physicalCatalog.estimatedDiameterM`, leaving
+valid catalog radii and gameplay diameter estimates undisplayed. The running
+API's referenced physical schemas confirmed the selection order below; this
+investigation did not capture the specific Sirius socket response.
+
+The Bodies & Markets listing, viewer body facts, and inspector use the shared
+physical-catalog resolver for diameter in metres. Selection follows the first
+positive finite value in API order: catalog `meanRadiusKm`, `equatorialRadiusKm`,
+`radiusKm`, `estimatedDiameterM`, then `physical.estimatedDiameterM`. Radii in
+kilometres are multiplied by 2000. Missing or unusable sizes remain unknown:
+the listing and inspector show a dash, and body facts omit diameter.
+Selection does not merge or modify the catalog and gameplay-estimate objects.
+
+`resolveCatalogDiameterM` in
+[physical-catalog.ts](../src/app/model/physical-catalog.ts) reuses the existing
+radius resolver. Zero, negative, and non-finite sizes are not usable measurements;
+conversion overflow also remains unknown.
+
+#### Locale-specific number formatting
+
+Diameter and orbit (semi-major axis) displays use the active app locale for
+grouping and decimal separators, with exactly three decimal places (rounded,
+not truncated). This applies to grouped and distance-sorted listings, viewer
+body facts, and the inspector. Formatting is display-only; units, numeric
+sorting, unknown-value dashes, and approximation indicators are unchanged.
+
+The shared
+[viewer-number-format.ts](../src/app/page/game/viewer-number-format.ts)
+uses cached `Intl.NumberFormat` instances selected by the active app language,
+not the browser's default locale. Examples: English `462,328.203`, Italian
+`462.328,203`; whole values retain three trailing zeros. Missing or non-finite
+numbers display a dash. Body facts continue to omit missing measurements.
+The distance-sorted listing remains orbit-only; no diameter column was added.
+Radius, mass, other orbital elements, scene scaling, and payload values were
+not changed.
+
+#### Validation and handoff
+
+- `npm run test:spec -- src\app\page\game\solar-system-details.vitest.ts src\app\page\game\viewer-scene.vitest.ts src\app\model\physical-catalog.vitest.ts`:
+  passed, 73 tests across three files. Focused cases cover size-source precedence,
+  unit conversion, invalid sizes, English/Italian formatting, rounding, trailing
+  zeros, unknown values, and preserved numeric sorting/source values.
+- `npm run build`: passed, including Angular template compilation and the E2E
+  partition gate (the gate does not execute browser tests).
+- `npm run typecheck:spec`: passed.
+- `npx eslint src\app\page\game\viewer-number-format.ts src\app\page\game\solar-system-details.ts src\app\page\game\solar-system-details.vitest.ts src\app\page\game\viewer-scene.ts src\app\page\game\viewer-scene.vitest.ts`:
+  passed. The diameter resolver, resolver tests, and details facade also passed
+  targeted ESLint before the formatting change.
+- `git diff --check`: passed.
+
+At that validation checkpoint, the viewer template had a pre-existing Prettier
+failure, confirmed against `HEAD`; it was fixed in the 2026-11-14 work above. No full
+Vitest suite, Playwright run, or automated live-payload UI verification was
+performed for these changes. No backend contract or seed-data changes are
+required by this frontend fix.
+
 ### Forge-scale group visibility and target indicators: implemented 2026-10-29
 
 The Stellar Viewer now supports per-group visual inclusion controls and a
@@ -271,12 +450,12 @@ prefer runtime `http://localhost:3000/openapi.yaml`).
 - Distance mode controls, the full illustrative-orbit disclaimer, and terrain/
   atmosphere sources are separate keyboard-accessible disclosures, closed initially.
   The current distance mode remains visible in its disclosure heading.
-- The embedded Viewer also provides a closed-by-default **Catalog sources and
-  limitations** disclosure beside terrain sources. Its catalog scope, caveats,
-  source links, and exact Minor Planet Center acknowledgment are repeated in the
-  public intro page's astronomical attribution section. Keep those statements
-  aligned through the shared locale strings; do not add fixed catalog totals or
-  refresh dates, and do not imply that every catalog body has a 3D model.
+- The public intro page contains the static, data-driven Sol and exoplanet
+  source credits in `page/public/astronomy-data-credits.ts`. The Stellar
+  Viewer's catalog-wide source and limitations disclosure remains deferred
+  until after the planned contract update; keep that work separate from the
+  intro-page attribution changes. Do not add fixed catalog totals or refresh
+  dates, and do not imply that every catalog body has a 3D model.
 - Surface generation progress, texture loading failures, and retry actions appear
   in the panel outside the disclosures, so they are not hidden by collapsed notes.
   Scrolling the panel does not zoom the scene.
@@ -319,11 +498,23 @@ prefer runtime `http://localhost:3000/openapi.yaml`).
   - `solar-system-list-request` / `solar-system-list-response`
   - `solar-system-get-request` / `solar-system-get-response`
 - The list page issues a `solar-system-list-request` on `ngOnInit` (using the
-  active `playerName` + `sessionKey`) with a default limit of 50 systems and a
-  default 50-parsec radius. Selecting a system navigates the right outlet with
-  the `solarSystemId` and the cached `SolarSystemSummary` payload in the
-  navigation state, allowing the scene host to render summary metadata
+  active `playerName` + `sessionKey`) with a page limit of 10 systems and a
+  default 50-parsec maximum distance. Selecting a system navigates the right
+  outlet with the `solarSystemId` and the cached `SolarSystemSummary` payload
+  in the navigation state, allowing the scene host to render summary metadata
   immediately while the body list streams in.
+- Further pages are requested only when the player selects "Load more"; the
+  page limit remains 10. The result count uses the response's `total`, which
+  reflects the active server-side filters. The default count identifies the
+  maximum-distance bound (for example, "10 of 621 systems within 50 parsecs").
+  Name searches span all distances, so their count does not claim a distance
+  bound.
+- Compact list rows use the primary star's validated `colorHex` as a glow,
+  emphasize distance and market count, and replace source text with distinct
+  curated, procedural, and exoplanet-catalog icons. The icons retain localized
+  accessible names and hover titles. A valid `catalogSnapshotDate` appears as
+  a localized hover title on the system name rather than as a separate row
+  field.
 - `ViewerScenePage` reads navigation state in its constructor, requests
   `solar-system-get-request`, and feeds the resulting `ViewerBody[]` into
   `<app-viewer-system-scene>` via inputs.

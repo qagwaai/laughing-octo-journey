@@ -3,10 +3,12 @@ import {
   Component,
   computed,
   CUSTOM_ELEMENTS_SCHEMA,
+  effect,
   ElementRef,
   inject,
   OnDestroy,
   signal,
+  untracked,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NgtsStats } from 'angular-three-soba/stats';
@@ -19,8 +21,11 @@ import {
   type ExternalObjectDomain,
 } from '../../model/external-object-descriptor';
 import { isValidShipSpatial } from '../../model/math/spatial';
+import { resolveCatalogDiameterM } from '../../model/physical-catalog';
+import { INVALID_SESSION_EVENT } from '../../model/session';
 import type { ShipSummary } from '../../model/ship-list';
 import type { ViewerBody } from '../../model/solar-system-get';
+import type { NavigationHazardMarker } from '../../model/navigation-route-search';
 import type { SolarSystemSummary } from '../../model/solar-system-list';
 import { PlanetSurfaceProgress } from '../../scene/planet/planet-surface-progress';
 import type { StationModelStatus } from '../../scene/station/station-model';
@@ -34,6 +39,11 @@ import {
 } from '../../scene/viewer/viewer-descriptor-selectors';
 import type { ViewerDistanceMode } from '../../scene/viewer/viewer-formatters';
 import { viewerBodyGroup } from '../../scene/viewer/viewer-item-groups';
+import {
+  buildNavigationDetour,
+  type NavigationDetour,
+  type NavigationGeometryState,
+} from '../../scene/viewer/viewer-navigation-detour';
 import type { ViewerSystemSceneInputs } from '../../scene/viewer/viewer-system-scene';
 import { ViewerSystemScene } from '../../scene/viewer/viewer-system-scene';
 import { appLogger } from '../../services/logger';
@@ -42,10 +52,31 @@ import { SessionService } from '../../services/session.service';
 import { ShipService } from '../../services/ship.service';
 import { SocketService } from '../../services/socket.service';
 import { SolarSystemService } from '../../services/solar-system.service';
-import { ViewerTargetService } from '../../services/viewer-target.service';
 import { ViewerGroupVisibilityService } from '../../services/viewer-group-visibility.service';
+import { ViewerNavigationPreviewService } from '../../services/viewer-navigation-preview.service';
+import { NavigationRouteSearchService } from '../../services/navigation-route-search.service';
+import type { NavigationSelectionReason } from '../../services/navigation-route-selection';
+import { ViewerTargetService } from '../../services/viewer-target.service';
 import { resolveNavigationState } from '../navigation-state';
+import { AstronomyCreditList } from '../public/astronomy-credit-list';
+import {
+  APPROXIMATE_PREFIX,
+  approximatePrefix,
+  areRingsApproximate,
+  hasCatalogMetadata,
+  isApproximateField,
+  isLikelyBodyType,
+  secondaryCatalogName,
+} from './viewer-body-metadata';
+import {
+  catalogSnapshotDate,
+  REFERENCE_COLLAPSE_LIMIT,
+  resolveViewerDataCredits,
+  viewerBodyReferences,
+  visibleBodyReferences,
+} from './viewer-data-attribution';
 import { ViewerDataFacade } from './viewer-data-facade';
+import { formatViewerNumber } from './viewer-number-format';
 
 interface ViewerSceneNavigationState {
   playerName?: string;
@@ -181,7 +212,7 @@ function toForceHeroShip(ship: ShipSummary): ShipSummary {
   templateUrl: './viewer-scene.html',
   styleUrls: ['./viewer-scene.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgtCanvas, NgtsStats, ViewerSystemScene, PlanetSurfaceProgress],
+  imports: [NgtCanvas, NgtsStats, ViewerSystemScene, PlanetSurfaceProgress, AstronomyCreditList],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 /**
@@ -192,6 +223,8 @@ function toForceHeroShip(ship: ShipSummary): ShipSummary {
  */
 export default class ViewerScenePage implements OnDestroy {
   protected readonly t = locale;
+  protected readonly catalogDiameterM = resolveCatalogDiameterM;
+  protected readonly formatNumber = formatViewerNumber;
   protected readonly isDevBuild = !environment.production;
   protected host = inject<ElementRef<HTMLElement>>(ElementRef);
   private router = inject(Router);
@@ -217,6 +250,24 @@ export default class ViewerScenePage implements OnDestroy {
   protected readonly inspectedBodyId = signal<string | null>(null);
   protected readonly inspectedBody = computed(
     () => this.visibleSceneBodies().find((body) => body.id === this.inspectedBodyId()) ?? null,
+  );
+  protected readonly dataCredits = computed(() =>
+    resolveViewerDataCredits(this.solarSystem(), environment.nameExoWorldsCreditEnabled),
+  );
+  protected readonly snapshotDate = computed(() => catalogSnapshotDate(this.solarSystem()));
+  protected readonly referenceCollapseLimit = REFERENCE_COLLAPSE_LIMIT;
+  protected readonly inspectedReferences = computed(() => {
+    const body = this.inspectedBody();
+    return body ? viewerBodyReferences(body) : [];
+  });
+  /** Collapses again whenever the inspected body changes. */
+  protected readonly referencesExpanded = signal(false);
+  private readonly collapseReferencesOnBodyChange = effect(() => {
+    this.inspectedBodyId();
+    untracked(() => this.referencesExpanded.set(false));
+  });
+  protected readonly visibleReferences = computed(() =>
+    visibleBodyReferences(this.inspectedReferences(), this.referencesExpanded()),
   );
   protected focusedPlanet = signal<ViewerBody | null>(null);
   protected readonly labeledBody = computed<ViewerBody | null>(() => {
@@ -270,11 +321,214 @@ export default class ViewerScenePage implements OnDestroy {
   protected readonly hasCygnusX1BlackHole = computed(() => this.visibleSceneBodies().some(isCygnusX1BlackHole));
 
   /** True when at least one ship in the active list has missing/invalid spatial state. */
-  protected hasUnknownSpatialShip = computed<boolean>(() => this.visibleSceneShips().some((s) => !isValidShipSpatial(s.spatial)));
+  protected hasUnknownSpatialShip = computed<boolean>(() =>
+    this.visibleSceneShips().some((s) => !isValidShipSpatial(s.spatial)),
+  );
 
   /** Inputs forwarded to `<app-viewer-system-scene *canvasContent />`. */
   private viewerTargetService = inject(ViewerTargetService);
   private viewerGroupVisibility = inject(ViewerGroupVisibilityService);
+  private navigationPreviewService = inject(ViewerNavigationPreviewService);
+  private readonly routeSearchService = inject(NavigationRouteSearchService);
+  private routeSelectionKey = '';
+
+  protected readonly navigationPreview = this.navigationPreviewService.preview.asReadonly();
+  protected readonly routeSearch = this.routeSearchService.state.asReadonly();
+  protected readonly ignoreDriveLimits = signal(false);
+  protected readonly routeMarker = signal('');
+  protected readonly routeIllustrationUnavailable = signal(false);
+  protected readonly routeChoices = computed(() => {
+    const state = this.routeSearch();
+    return state.status === 'ready' ? state.choices : [];
+  });
+  protected readonly selectedRouteIndex = computed(() => {
+    const state = this.routeSearch();
+    return state.status === 'ready' ? state.selected : 0;
+  });
+  protected readonly orderedRouteChoices = computed(() =>
+    this.routeChoices().map((choice, index) => ({ choice, index })).sort((a, b) => {
+      const metric = (item: typeof a): number =>
+        item.choice.kind === 'direct' ? item.choice.direct.durationMs : item.choice.route.totalDurationMs;
+      return metric(a) - metric(b) || a.index - b.index;
+    }),
+  );
+  protected readonly navigationPrediction = this.navigationPreviewService.prediction.asReadonly();
+  protected readonly supportedPrediction = computed(() => {
+    const result = this.navigationPrediction();
+    return result.status === 'ready' ? result.prediction : null;
+  });
+  protected readonly predictionGeometryState = computed<NavigationGeometryState | null>(() => {
+    const p = this.supportedPrediction();
+    return p
+      ? {
+          departure: p.departure,
+          destination: p.arrival,
+          candidates: [p.encounter],
+        }
+      : null;
+  });
+  protected readonly predictionDestinationLabel = computed(() => {
+    const p = this.supportedPrediction();
+    const preview = this.navigationPreview();
+    return p && preview
+      ? `${this.t.game.viewer.navigationPredictionArrival}: ${preview.selection.destinationName} — ${this.gameTimeLabel(p.arrival.epochMs)}`
+      : '';
+  });
+  protected readonly predictionCandidateLabel = computed(() => {
+    const p = this.supportedPrediction();
+    return p
+      ? `${this.t.game.viewer.navigationPredictionEncounter}: ${this.navigationCandidateName()} — ${this.gameTimeLabel(p.encounter.epochMs)}`
+      : '';
+  });
+  protected readonly projectedNavigationState = computed(() => {
+    const preview = this.navigationPreview();
+    return preview?.status === 'ready' ? preview.state : null;
+  });
+  protected readonly navigationDestinationLabel = computed(() => {
+    const preview = this.navigationPreview();
+    if (preview?.status !== 'ready') return '';
+    return `${this.t.game.viewer.navigationPreviewDestinationLabel}: ${preview.selection.destinationName} — ${preview.state.epochMs} ms`;
+  });
+  protected readonly navigationCandidateLabel = computed(() => {
+    const preview = this.navigationPreview();
+    if (preview?.status !== 'ready' || !preview.selection.candidateBodyId) return '';
+    return `${this.t.game.viewer.navigationPreviewCandidateMarkerLabel}: ${this.navigationCandidateName()} — ${preview.state.epochMs} ms`;
+  });
+  protected readonly navigationDetour = computed<NavigationDetour | null>(() => {
+    const preview = this.navigationPreview();
+    if (preview?.status !== 'ready') return null;
+    const predictionState = this.predictionGeometryState();
+    if (predictionState) return buildNavigationDetour(predictionState, this.distanceMode());
+    return this.navigationPrediction().status === 'idle'
+      ? buildNavigationDetour(preview.state, this.distanceMode())
+      : null;
+  });
+  protected readonly navigationRoutePoints = computed(() => {
+    const detour = this.navigationDetour();
+    return detour && detour.status !== 'unavailable' ? detour.points : null;
+  });
+  protected readonly navigationDetour3dUnavailable = signal(false);
+  protected readonly navigationPrediction3dUnavailable = signal(false);
+  protected readonly navigationCandidateBodies = computed(() =>
+    this.bodies().filter((body) => ['planet', 'moon'].includes(body.bodyType.trim().toLowerCase())),
+  );
+  protected navigationCandidateName(): string {
+    const candidateId = this.navigationPreview()?.selection.candidateBodyId;
+    if (!candidateId) return '';
+    return this.navigationCandidateBodies().find((body) => body.id === candidateId)?.displayName ?? candidateId;
+  }
+  constructor() {
+    effect(() => {
+      const preview = this.navigationPreview();
+      const key = preview
+        ? `${preview.selection.characterId}\0${preview.selection.shipId}\0${preview.selection.solarSystemId}\0${preview.selection.destinationMarketId}`
+        : '';
+      if (key !== this.routeSelectionKey) {
+        this.routeSelectionKey = key;
+        untracked(() => this.routeSearchService.clear());
+        this.routeMarker.set('');
+      }
+    });
+    effect(() => {
+      const preview = this.navigationPreviewService.preview();
+      if (!preview) return;
+      const activeShip = this.sessionService.activeShip();
+      const position = activeShip?.spatial?.positionKm;
+      const selectedPosition = preview.selection.shipPositionKm;
+      const currentSystemId = this.solarSystemId();
+      if (
+        preview.selection.shipId !== activeShip?.id ||
+        preview.selection.characterId !== this.sessionService.activeCharacter()?.id ||
+        preview.selection.solarSystemId !== currentSystemId ||
+        preview.selection.solarSystemId !== activeShip?.spatial?.solarSystemId ||
+        preview.selection.shipEpochMs !== activeShip?.spatial?.epochMs ||
+        !position ||
+        position.x !== selectedPosition.x ||
+        position.y !== selectedPosition.y ||
+        position.z !== selectedPosition.z
+      ) {
+        this.navigationPreviewService.clear();
+      }
+    });
+  }
+
+  protected planCalculatedRoute(): void {
+    const selection = this.navigationPreviewService.getPlanningSelection();
+    if (this.navigationPreviewService.preview()?.status === 'ready' && selection?.solarSystemId === 'sol') {
+      this.routeMarker.set('');
+      this.routeSearchService.start(
+        selection,
+        this.ignoreDriveLimits() ? 'bounded-preview-100au' : 'ship-drive-normal',
+      );
+    }
+  }
+
+  protected setIgnoreDriveLimits(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    const hadSearch = this.routeSearch().status !== 'idle';
+    this.ignoreDriveLimits.set(target.checked);
+    this.routeSearchService.clear();
+    this.routeMarker.set('');
+    if (hadSearch) this.planCalculatedRoute();
+  }
+
+  protected selectCalculatedRoute(index: number): void {
+    this.routeMarker.set('');
+    this.routeSearchService.select(index);
+  }
+
+  protected routeReason(reason: NavigationSelectionReason): string {
+    switch (reason) {
+      case 'direct': return this.t.game.viewer.navigationRouteDirect;
+      case 'shortest-examined': return this.t.game.viewer.navigationRouteShortest;
+      case 'low-cost': return this.t.game.viewer.navigationRouteLowCost;
+      case 'different-flyby': return this.t.game.viewer.navigationRouteDiversity;
+    }
+  }
+
+  protected routeBodyName(bodyId: string): string {
+    return this.bodies().find((body) => body.id === bodyId)?.displayName ?? bodyId;
+  }
+
+  protected routeHazardType(type: NavigationHazardMarker['hazardType']): string {
+    switch (type) {
+      case 'surface': return this.t.game.viewer.navigationRouteSurface;
+      case 'atmosphere': return this.t.game.viewer.navigationRouteAtmosphere;
+      case 'ring': return this.t.game.viewer.navigationRouteRing;
+    }
+  }
+
+  protected routeDuration(durationMs: number): string {
+    const hours = durationMs / 3_600_000;
+    const days = Math.floor(hours / 24);
+    return days ? `${days} d ${this.formatNumber(hours % 24)} h` : `${this.formatNumber(hours)} h`;
+  }
+
+  protected navigationHiddenGroups(): string[] {
+    const preview = this.navigationPreview();
+    if (!preview) return [];
+
+    const hidden = new Set<string>();
+    if (!this.viewerGroupVisibility.isGroupIncluded('stations')) hidden.add('stations');
+    const candidateId = preview.selection.candidateBodyId;
+    if (candidateId) {
+      const candidate = this.bodies().find((body) => body.id === candidateId);
+      if (candidate) {
+        const group = viewerBodyGroup(candidate);
+        if (!this.viewerGroupVisibility.isGroupIncluded(group)) hidden.add(group);
+      }
+    }
+    return [...hidden];
+  }
+
+  protected gameTimeLabel(epochMs: number): string {
+    return new Date(epochMs).toISOString();
+  }
+
+  protected clearNavigationPreview(): void {
+    this.navigationPreviewService.clear();
+  }
 
   protected readonly effectiveSceneBodies = computed<ViewerBody[]>(() => {
     if (!(this.viewerQaEnabled() && this.forceHeroMode())) {
@@ -315,7 +569,10 @@ export default class ViewerScenePage implements OnDestroy {
     if (hovered && viewerBodyGroup(hovered) === group) this.hoveredBody.set(null);
     const focused = this.focusedPlanet();
     if (focused && viewerBodyGroup(focused) === group) this.focusedPlanet.set(null);
-    if (!this.targetBody() && !this.visibleSceneShips().some((ship) => ship.id === this.viewerTargetService.targetBodyId())) {
+    if (
+      !this.targetBody() &&
+      !this.visibleSceneShips().some((ship) => ship.id === this.viewerTargetService.targetBodyId())
+    ) {
       this.viewerTargetService.clearTarget();
       this.stationModelStatus.set(null);
     }
@@ -358,8 +615,13 @@ export default class ViewerScenePage implements OnDestroy {
   }));
 
   private planetTransitionTimer: ReturnType<typeof setTimeout> | null = null;
+  private unsubscribeInvalidSession?: () => void;
 
   ngOnInit(): void {
+    this.unsubscribeInvalidSession = this.socketService.on(INVALID_SESSION_EVENT, () => {
+      this.routeSearchService.clear();
+      this.navigationPreviewService.invalidateSession();
+    });
     // Subscribe to route param changes
     this.route.paramMap.subscribe((params) => {
       const id = params.get('solarSystemId');
@@ -401,6 +663,9 @@ export default class ViewerScenePage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.unsubscribeInvalidSession?.();
+    this.routeSearchService.clear();
+    this.navigationPreviewService.clear();
     this.viewerDataFacade.dispose();
     if (this.planetTransitionTimer !== null) {
       clearTimeout(this.planetTransitionTimer);
@@ -570,6 +835,22 @@ export default class ViewerScenePage implements OnDestroy {
 
   protected resolveBodyRenderProfile(body: ViewerBody): DescriptorRenderProfile | null {
     return resolveDescriptorRenderProfile(body.externalObjectDescriptor);
+  }
+
+  protected readonly approximatePrefix = approximatePrefix;
+  protected readonly approximateMark = APPROXIMATE_PREFIX;
+  protected readonly areRingsApproximate = areRingsApproximate;
+  protected readonly isApproximateField = isApproximateField;
+  protected readonly isLikelyBodyType = isLikelyBodyType;
+  protected readonly secondaryCatalogName = secondaryCatalogName;
+  protected readonly hasCatalogMetadata = hasCatalogMetadata;
+
+  protected approximateTitle(body: ViewerBody, path: string): string | null {
+    return isApproximateField(body, path) ? this.t.game.viewer.approximateValueTooltip : null;
+  }
+
+  protected toggleReferences(): void {
+    this.referencesExpanded.update((expanded) => !expanded);
   }
 
   protected onViewerQaToggle(event: Event): void {

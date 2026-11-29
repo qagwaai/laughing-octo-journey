@@ -28,6 +28,7 @@ import {
   type ShipListByOwnerResponse,
 } from '../model/ship-list-by-owner';
 import { appLogger } from './logger';
+import { createUuidCorrelationId } from './socket-correlation';
 import { SocketService } from './socket.service';
 
 function createCorrelationId(operation: string): string {
@@ -174,26 +175,11 @@ export class ShipExteriorSocketService {
     };
   }
 
-  private matchesCelestialBodyListRequestIdentity(
-    left: CelestialBodyListRequestIdentity | undefined,
-    right: CelestialBodyListRequestIdentity | undefined,
-  ): boolean {
-    if (!left || !right) {
-      return false;
-    }
-
-    return (
-      this.normalizeIdentityValue(left.operation) === this.normalizeIdentityValue(right.operation) &&
-      this.normalizeIdentityValue(left.entityType) === this.normalizeIdentityValue(right.entityType) &&
-      this.normalizeIdentityValue(left.containerId) === this.normalizeIdentityValue(right.containerId)
-    );
-  }
-
   private isCelestialBodyListResponseForRequest(
     response: CelestialBodyListResponse,
     expectedCorrelationId: string,
     expectedRequestIdentity: CelestialBodyListRequestIdentity,
-    _expectedRequest: CelestialBodyListRequest,
+    expectedRequest: CelestialBodyListRequest,
   ): boolean {
     const responseCorrelationId = response.correlationId?.trim() ?? '';
     if (!responseCorrelationId || responseCorrelationId !== expectedCorrelationId) {
@@ -204,7 +190,11 @@ export class ShipExteriorSocketService {
       return false;
     }
 
-    return this.matchesCelestialBodyListRequestIdentity(response.requestIdentity, expectedRequestIdentity);
+    return response.playerName === expectedRequest.playerName &&
+      response.solarSystemId === expectedRequest.solarSystemId &&
+      response.requestIdentity.operation === expectedRequestIdentity.operation &&
+      response.requestIdentity.entityType === expectedRequestIdentity.entityType &&
+      response.requestIdentity.containerId === expectedRequestIdentity.containerId;
   }
 
   private buildDefaultItemListByLocationRequestIdentity(
@@ -425,7 +415,7 @@ export class ShipExteriorSocketService {
     request: ShipListByOwnerRequest,
     onResponse: (response: ShipListByOwnerResponse) => void,
   ): () => void {
-    const expectedCorrelationId = request.correlationId?.trim() || createCorrelationId('ship-list-by-owner');
+    const expectedCorrelationId = createUuidCorrelationId();
     const expectedRequestIdentity = request.requestIdentity ?? this.buildDefaultShipListByOwnerRequestIdentity(request);
     const requestWithCorrelation: ShipListByOwnerRequest = {
       ...request,
@@ -586,7 +576,7 @@ export class ShipExteriorSocketService {
     request: CelestialBodyListRequest,
     onResponse: (response: CelestialBodyListResponse) => void,
   ): () => void {
-    const expectedCorrelationId = request.correlationId?.trim() || createCorrelationId('celestial-body-list');
+    const expectedCorrelationId = createUuidCorrelationId(request.correlationId);
     const expectedRequestIdentity =
       request.requestIdentity ?? this.buildDefaultCelestialBodyListRequestIdentity(request);
     const requestWithCorrelation: CelestialBodyListRequest = {
@@ -643,16 +633,24 @@ export class ShipExteriorSocketService {
           return;
         }
 
-        const bodyError = response.celestialBodies
-          .map((body) => validateCanonicalBodyClassification(body))
-          .find((reason) => reason !== null);
-        if (bodyError) {
-          appLogger.error('[celestial-body-contract]', bodyError);
-          unsubscribe();
+        unsubscribe();
+        if (!response.success || !Array.isArray(response.celestialBodies)) {
+          onResponse(response);
           return;
         }
-        unsubscribe();
-        onResponse(response);
+        const validBodies = response.celestialBodies.filter((body) => {
+          const bodyError = validateCanonicalBodyClassification(body);
+          if (bodyError) {
+            appLogger.error('[celestial-body-contract] Invalid celestial body in list response.', bodyError);
+            return false;
+          }
+          return true;
+        });
+        onResponse(
+          validBodies.length === response.celestialBodies.length
+            ? response
+            : { ...response, success: false, message: 'Invalid celestial body in list response.', celestialBodies: [] },
+        );
       },
     );
 
