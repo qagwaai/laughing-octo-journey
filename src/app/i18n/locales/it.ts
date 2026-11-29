@@ -133,7 +133,8 @@ export const it: DeepPartial<EnLocale> = {
       blackHoleSwitchToStandard: 'Carica raggi standard',
       blackHoleSwitchToLow: 'Carica raggi leggeri',
       stellarWindLabel: 'Vento stellare (cinematografico)',
-      stellarWindNote: 'Solo un tenue vento della compagna; bagliore e velocità illustrativi, non una simulazione del plasma visibile o un flusso di trasferimento.',
+      stellarWindNote:
+        'Solo un tenue vento della compagna; bagliore e velocità illustrativi, non una simulazione del plasma visibile o un flusso di trasferimento.',
       blackHoleNote:
         'Studio visivo locale, non una destinazione di viaggio. I modelli in primo piano non vengono mostrati in questa vista. Lente di Schwarzschild non rotante; Cygnus X-1 ruota. Colore del disco, inquadratura della compagna e velocità di animazione sono scelte artistiche, non una vista in scala o a occhio nudo.',
       solBodies: {
@@ -164,6 +165,9 @@ export const it: DeepPartial<EnLocale> = {
       subtitle: 'Bentornato, Pioneer. Inserisci le credenziali per continuare.',
       localeLabel: 'Lingua',
       localeHint: 'Predefinita dalla lingua del browser/app. Puoi modificarla qui.',
+      rememberHandleLabel: 'Ricorda il mio handle su questo dispositivo',
+      rememberHandleHint:
+        'Viene memorizzato localmente solo il tuo handle, non la password. Deseleziona e accedi con successo per rimuoverlo.',
       submitLabel: 'Accedi',
       submittingLabel: 'Accesso in corso...',
       registerLink: 'Serve un account? Registrati qui.',
@@ -171,13 +175,16 @@ export const it: DeepPartial<EnLocale> = {
         requiredFields: 'Nome giocatore e password sono obbligatori.',
         playerNotRegistered: 'Il nome giocatore non e registrato. Registrati prima.',
         passwordMismatch: 'La password non corrisponde al nome giocatore.',
+        invalidCredentials: 'Nome giocatore o password non validi.',
+        invalidResponse: 'Il server ha restituito una risposta non valida. Esito non confermato; non riprovare automaticamente.',
+        outcomeUnknown: 'Nessuna risposta ricevuta. Account o sessione potrebbero essere cambiati; non riprovare automaticamente.',
       },
     },
     registration: {
       title: 'Registrazione',
       localeLabel: 'Lingua',
       rememberHandleLabel: 'Ricorda il mio handle su questo dispositivo',
-      rememberHandleHint: 'Memorizzato localmente su questo dispositivo.',
+      rememberHandleHint: 'Memorizzato localmente su questo dispositivo. Puoi modificarlo nella schermata di accesso.',
       submitLabel: 'Crea account e accedi',
       submittingLabel: 'Creazione account e accesso in corso...',
       loginLink: 'Hai gia un account? Accedi qui.',
@@ -196,6 +203,7 @@ export const it: DeepPartial<EnLocale> = {
       emptyState: 'Nessun personaggio ancora caricato.',
       joinLabel: 'Entra nel gioco',
       joinInProgressLabel: 'Continua partita',
+      joiningLabel: 'Accesso in corso...',
       editLabel: 'Modifica',
       deleteLabel: 'Elimina',
       bustThumbnailAlt: 'Ritratto del personaggio',
@@ -208,9 +216,15 @@ export const it: DeepPartial<EnLocale> = {
       },
       errors: {
         loadCharactersRequiresPlayer: 'Il nome giocatore e obbligatorio per caricare i personaggi.',
+        responseTimeout: 'Selezione dei personaggi scaduta. Riprova esplicitamente dopo il ripristino della connessione.',
+        invalidResponse: 'Il server ha restituito dati di selezione dei personaggi non validi.',
         deleteRequiresPlayer: 'Il nome giocatore e obbligatorio per eliminare un personaggio.',
         joinRequiresPlayer: 'Il nome giocatore e obbligatorio per entrare nel gioco.',
         joinRequiresCharacterId: "L'id del personaggio e obbligatorio per entrare nel gioco.",
+        joinRequiresSession: 'La sessione e cambiata. Accedi nuovamente prima di entrare nel gioco.',
+        joinTimeout: "L'accesso al gioco e scaduto; l'esito non e confermato. Nessun tentativo automatico e stato inviato.",
+        joinInvalidResponse: 'Il server ha restituito una risposta di accesso al gioco non valida.',
+        joinShipUnavailable: 'Impossibile caricare la nave attiva. Il gioco non e stato aperto.',
       },
     },
     setup: {
@@ -287,6 +301,8 @@ export const it: DeepPartial<EnLocale> = {
       messages: {
         saveRequiresPlayer: 'Il nome giocatore e obbligatorio per salvare un personaggio.',
         editRequiresCharacterId: "L'id del personaggio e obbligatorio per modificare un personaggio.",
+        creationRequiresLogin: 'Accedi di nuovo prima di creare un personaggio.',
+        creationOutcomeUnknown: 'Il personaggio potrebbe essere stato creato. Controlla la lista prima di riprovare.',
         starterShipInitPending: 'Personaggio creato, ma inizializzazione della nave starter in attesa.',
         starterShipResolvePending: 'Personaggio creato, ma la nave starter non e ancora risolvibile.',
         starterShipMissingRecord: 'Personaggio creato, ma non e stato restituito alcun record nave starter.',
@@ -358,7 +374,7 @@ export const it: DeepPartial<EnLocale> = {
       performanceTitle: 'Prestazioni',
       showPerformanceGraphs: 'Mostra i grafici delle prestazioni 3D',
       performanceDescription:
-        'Mostra i grafici delle prestazioni in tutte le scene 3D. La scelta resta attiva dopo l\'accesso, ma non viene salvata e si disattiva quando esci o ricarichi la pagina.',
+        "Mostra i grafici delle prestazioni in tutte le scene 3D. La scelta resta attiva dopo l'accesso, ma non viene salvata e si disattiva quando esci o ricarichi la pagina.",
     },
     logout: {
       title: 'Disconnessione',
@@ -582,6 +598,8 @@ export const it: DeepPartial<EnLocale> = {
       locationUnavailable: 'Posizione non disponibile',
       shipViewInventoryLabel: 'Vedi inventario',
       shipExteriorViewLabel: 'Vista esterna',
+      shipViewStarSystemLabel: 'Vedi nel sistema stellare',
+      starSystemUnavailable: 'Serve una posizione valida della nave per vedere il suo sistema stellare.',
       shipSetActiveLabel: 'Imposta come nave attiva',
       shipActiveLabel: 'Nave attiva',
       errors: {
@@ -668,12 +686,14 @@ export const it: DeepPartial<EnLocale> = {
       sortNameOption: 'Nome',
       hasPlanetsLabel: 'Solo sistemi con pianeti',
       resultCount: '{shown} di {total} sistemi',
+      resultCountWithinMaxDistance: '{shown} di {total} sistemi entro {maxDistance} parsec',
       loadMoreLabel: 'Carica altri',
       loadingMoreLabel: 'Caricamento...',
       retryLabel: 'Riprova',
       cygnusX1VisualizationNote:
         'Layout solo visivo: entrambe le posizioni di catalogo sono segnaposto al centro del sistema, non coordinate misurate dei componenti né una fase orbitale. La vista con raggi di Schwarzschild è illustrativa; Cygnus X-1 ruota.',
-      blackHoleHdrUnsupported: 'Rendering del buco nero non disponibile: il dispositivo non supporta target colore HDR.',
+      blackHoleHdrUnsupported:
+        'Rendering del buco nero non disponibile: il dispositivo non supporta target colore HDR.',
       blackHoleReferenceDisclaimer:
         'Il raggio di Schwarzschild è un valore di riferimento non rotante, non un confine misurato dell’orizzonte degli eventi o del disco di accrescimento.',
       listLoadingStatus: 'Caricamento sistemi...',
@@ -723,8 +743,10 @@ export const it: DeepPartial<EnLocale> = {
         'Mosaico USGS a colori unito Galileo/Voyager: rapporti cromatici Galileo sovrapposti a immagini monocromatiche a risoluzione superiore. Illuminazione di epoche diverse, copertura irregolare e lacune polari interpolate; non e un’osservazione a colori naturali uniforme. I punti caldi statici e i brevi pennacchi, creati dal progetto, sono illustrativi e non indicano attivita attuale. Non e fornita alcuna mappa normale o del rilievo.',
       atmosphereSourcesTitle: 'Fonti dell’aspetto atmosferico',
       venusAtmosphereCredit: 'Texture Solar System Scope, CC BY 4.0.',
-      saturnAppearanceCredit: 'Aspetto di Saturno creato dal progetto sulla base dei dati di riferimento NASA e NASA PDS.',
-      saturnAppearanceNotes: 'Atmosfera ed esagono polare nord illustrativi; confini degli anelli misurati con profondità ottiche rappresentative. Non rappresenta una specifica osservazione o un orientamento del polo calcolato dalle effemeridi.',
+      saturnAppearanceCredit:
+        'Aspetto di Saturno creato dal progetto sulla base dei dati di riferimento NASA e NASA PDS.',
+      saturnAppearanceNotes:
+        'Atmosfera ed esagono polare nord illustrativi; confini degli anelli misurati con profondità ottiche rappresentative. Non rappresenta una specifica osservazione o un orientamento del polo calcolato dalle effemeridi.',
       venusAtmosphereNotes:
         'Texture stilizzata di nubi in luce visibile. I JPEG originali sono usati senza modifiche; 2K nella panoramica e 4K nel dettaglio. La fonte non identifica i dati NASA derivati per ciascun file.',
       titanAtmosphereCredit: 'Foschia statica originale generata dal progetto; non viene usata alcuna texture esterna.',
@@ -786,7 +808,7 @@ export const it: DeepPartial<EnLocale> = {
         "I tipi di pianeta come super-earth e hot-jupiter sono classificati dal gioco in base a massa, raggio e temperatura; non sono etichette dell'archivio.",
         'Gli anelli degli esopianeti sono procedurali e approssimati. Non sono mai stati osservati anelli di esopianeti.',
         'I nomi di gioco possono differire dai nomi di catalogo; il nome di catalogo è mostrato come etichetta secondaria.',
-        "I pianeti che l'archivio segnala come controversi sono etichettati \"disputed\".",
+        'I pianeti che l\'archivio segnala come controversi sono etichettati "disputed".',
       ],
       estimatedValueExplanation: 'I valori contrassegnati con ≈ sono stimati anziché misurati.',
       referencesTitle: 'Riferimenti',
@@ -836,7 +858,107 @@ export const it: DeepPartial<EnLocale> = {
       detailsErrorPrefix: 'Caricamento corpi fallito:',
       detailsTargetButton: 'Punta',
       detailsTargetTooltip: 'Punta questo oggetto nel visualizzatore.',
+      detailsShipExteriorTooltip: 'Apri {ship} nell’hangar e nella vista esterna.',
+      detailsPlanRouteTooltip: 'Pianifica un percorso verso {station}.',
+      detailsPlanRouteUnavailableTooltip: 'Seleziona una nave attiva in questo sistema per pianificare un percorso.',
       detailsTargetDisabledTooltip: 'Attiva il gruppo {group} nel visualizzatore per puntare questo oggetto.',
+      navigationPreviewTitle: 'Anteprima geometrica illustrativa',
+      navigationRouteTitle: 'Pianifica percorso',
+      navigationRoutePlan: 'Pianifica percorso',
+      navigationRouteWorking: 'Pianificazione dei percorsi…',
+      navigationRouteProgress: 'Completati: {completed}; respinti: {rejected}',
+      navigationRouteIncomplete: 'Ricerca incompleta; le opzioni riflettono solo i percorsi valutati.',
+      navigationRouteNoEligible: 'Nessun percorso idoneo trovato tra quelli esaminati.',
+      navigationRouteError: 'Pianificazione del percorso non riuscita.',
+      navigationRouteRejected: 'Alcune valutazioni del percorso sono state respinte:',
+      navigationRouteUnfinished: 'Valutazioni del percorso non completate:',
+      navigationRouteDisclaimer:
+        'Le stime sono aiuti di navigazione del gioco, non garanzie di sicurezza o spazio libero.',
+      navigationRouteFlightDisclaimer:
+        'Non è una traiettoria di volo convalidata. La durata e il carburante calcolati sono stime del gioco; lo spazio libero, la fattibilità del trasferimento e i benefici di un assist gravitazionale non sono convalidati.',
+      navigationRouteFuel: 'Carburante',
+      navigationRouteDirect: 'Riferimento diretto',
+      navigationRouteDirectUnavailable: 'Riferimento diretto non disponibile.',
+      navigationRouteIneligible: 'Oltre il limite di 100 UA per il percorso',
+      navigationRouteIgnoreDriveLimits: 'Ignora i limiti del motore (solo anteprima)',
+      navigationRouteTestProfile:
+        'Solo anteprima: limite totale di 100 UA. L’idoneità del motore della nave non viene verificata.',
+      navigationRouteDriveProfile:
+        'L’autonomia del motore si applica a ogni tratta. Il pianificatore limita inoltre il percorso totale a 100 UA. La pianificazione non autorizza il volo.',
+      navigationRouteDriveIneligible: 'Oltre l’autonomia per tratta del motore della nave',
+      navigationRouteSearchBounds: 'Ricerca: fino a 5 incontri, 6 tratte, 512 valutazioni o 30 secondi; non esaustiva.',
+      navigationRouteFlybys: 'Sorvoli',
+      navigationRouteNoFlybys: 'Nessuno',
+      navigationRouteShortest: 'Più breve idoneo esaminato',
+      navigationRouteLowCost: 'Opzione di sorvolo confrontata',
+      navigationRouteDiversity: 'Corpo di sorvolo diverso',
+      navigationRouteWarnings: 'Avvisi indicativi',
+      navigationRouteSurface: 'Superficie',
+      navigationRouteAtmosphere: 'Atmosfera',
+      navigationRouteRing: 'Anello',
+      navigationRouteUnresolved: 'Valutazione dei pericoli irrisolta',
+      navigationRouteUnresolvedCount: '{count} valutazioni irrisolte',
+      navigationRouteSurveyIncomplete: 'Rilevamento incompleto',
+      navigationRouteSurveyUnavailable: 'Rilevamento non disponibile',
+      navigationRouteNearbyWarnings: '{count} avvisi vicini',
+      navigationRouteMarker: 'Seleziona un marcatore di avviso per i dettagli.',
+      navigationRouteEncounter: '{body} all’incontro · T+{elapsed}',
+      navigationRouteIllustration:
+        'Curva blu: solo illustrativa. Tratte verdi tratteggiate: percorso calcolato. Le immagini trasparenti mostrano i corpi all’incontro, con il tempo dalla partenza. I collegamenti puntinati indicano le posizioni memorizzate nel Viewer, non quelle attuali né le orbite.',
+      navigationRouteIllustrationUnavailable:
+        'La curva illustrativa non è disponibile per questa vista; le tratte calcolate restano visibili.',
+      navigationPreviewDisclaimer:
+        'Non è una traiettoria di volo convalidata. Non calcola lo spazio libero, la durata del viaggio, la fattibilità del trasferimento, il consumo di carburante o un assist gravitazionale.',
+      navigationPreviewLoading: 'Caricamento delle posizioni proiettate...',
+      navigationPreviewError: 'L’anteprima geometrica non è disponibile per questa selezione.',
+      navigationPreviewIneligible: 'Questa selezione non è idonea per un’anteprima del percorso.',
+      navigationPreviewClearanceWarning: 'Lo spazio libero è sconosciuto; non viene garantita la sicurezza.',
+      navigationPreviewAccessWarning: 'La pianificazione non concede accesso alla stazione o permesso di attracco.',
+      navigationPreviewHiddenGroup:
+        'Il gruppo oggetti {group} è nascosto; il marcatore proiettato viene mostrato separatamente.',
+      navigationPreviewEpochLabel: 'Proiettato all’epoca {epoch} ms',
+      navigationPreviewDistanceLabel: 'Distanza ipotetica in linea retta tra gli estremi',
+      navigationPreviewDistanceDisclaimer:
+        'Solo distanza tra gli estremi: non è la distanza percorsa né la lunghezza di una curva o di un percorso via candidato, e non dimostra raggiungibilità, sicurezza o spazio libero.',
+      navigationPreviewDurationUnavailable: 'Questa istantanea non stima il tempo di viaggio.',
+      navigationPreviewEstimateUnavailable: 'Stima diretta associata della distanza non disponibile.',
+      navigationPreviewDetourUnavailable:
+        'Non è possibile disegnare in questa vista un percorso illustrativo attorno al marcatore proiettato del candidato.',
+      navigationPreviewDirectReferenceLabel:
+        'Linea grigia tratteggiata: riferimento diretto invariato, non il percorso via candidato.',
+      navigationPreviewDetourLabel:
+        'Linea blu tratteggiata: deviazione illustrativa via candidato, quando disponibile.',
+      navigationPreviewDetour3dUnavailable:
+        'Percorso 3D non disponibile da questa angolazione: sovrapposizione al marcatore o geometria tagliata. Ruota o ingrandisci la vista; il grafico X-Y resta invariato.',
+      navigationPreviewCandidateSelect: 'Corpo celeste candidato (opzionale)',
+      navigationPreviewNoCandidate: 'Nessun candidato',
+      navigationPreviewCandidateDisclaimer:
+        'Il percorso aggira il marcatore proiettato solo a scopo illustrativo, non il corpo fisico. Non vengono calcolati sorvoli, spazio libero o assistenza gravitazionale.',
+      navigationPreviewClear: 'Cancella anteprima del percorso',
+      navigationPreviewDepartureLabel: 'Partenza',
+      navigationPreviewDestinationLabel: 'Destinazione proiettata',
+      navigationPreviewCandidateMarkerLabel: 'Corpo candidato proiettato',
+      navigationPredictionTitle: 'Previsione illustrativa con bersagli in movimento',
+      navigationPredictionDisclaimer:
+        'I segmenti retti servono solo al calcolo temporale. La curva è illustrativa: nessuna ETA, traiettoria di volo, garanzia di spazio libero, raggiungibilità o beneficio gravitazionale.',
+      navigationPredictionSpeed: 'Velocità di scenario (km/s)',
+      navigationPredictionSpeedHelp:
+        'Inserisci esplicitamente 120–10000 km/s. È un’ipotesi di pianificazione, non una capacità della nave.',
+      navigationPredictionCalculate: 'Calcola previsione',
+      navigationPredictionDirectDuration:
+        'Il riferimento diretto non include ipotesi sulla durata. La velocità di scenario si applica solo alla previsione.',
+      navigationPredictionClear: 'Cancella previsione',
+      navigationPredictionCandidateRequired: 'Seleziona un candidato per calcolare una previsione.',
+      navigationPredictionLoading: 'Calcolo della previsione illustrativa...',
+      navigationPredictionUnavailable: 'Previsione non disponibile.',
+      navigationPredictionTimeHelp:
+        'Tempo di gioco illustrativo: etichette di calendario per millisecondi POSIX uniformi, non UTC fisico o ETA.',
+      navigationPredictionEncounter: 'Incontro previsto con il candidato',
+      navigationPredictionArrival: 'Arrivo previsto alla stazione',
+      navigationPredictionDetails: 'Epoche esatte e dettagli del modello',
+      navigationPredictionDiagnostics: 'Diagnostica temporale: iterazioni / residuo (non accuratezza o affidabilità).',
+      navigationPredictionLegend:
+        'Percorso verde tratteggiato / arrivo vuoto: previsione illustrativa. Contorno viola: centro futuro del candidato.',
       bodyTargetedLabel: 'Puntato',
       detailsColumnName: 'Nome',
       detailsColumnType: 'Tipo',
@@ -1012,7 +1134,7 @@ export const it: DeepPartial<EnLocale> = {
         'La scansione dei sensori non ha rilevato corpi celesti. Viaggia più lontano o potenzia il tuo array di sensori.',
       sensorsUnavailableTitle: 'Scansione sensori non disponibile',
       sensorsUnavailableDetail:
-        'Impossibile raggiungere la rete di navigazione. I contatti locali non possono essere risolti.',
+        'Impossibile risolvere i contatti locali. Controlla la connessione o richiedi una riconciliazione.',
     },
   },
   opening: {
@@ -1023,6 +1145,7 @@ export const it: DeepPartial<EnLocale> = {
       startScanningLabel: 'Avvia scansione?',
       startScanningPendingLabel: 'Avvio scansione...',
       startScanningErrorLabel: 'Trasferimento scansione fallito. Riprova quando le comunicazioni si stabilizzano.',
+      startScanningOutcomeUnknown: 'La missione potrebbe essere stata attivata. Verifica la missione e il campo prima di riprovare.',
       enableAudioHooksLabel: 'Abilita hook audio',
       disableAudioHooksLabel: 'Disabilita hook audio',
       audioStatusTitle: 'Stato audio',
