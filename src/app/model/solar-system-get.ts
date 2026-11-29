@@ -176,6 +176,141 @@ export interface ViewerBodyDebrisEntry extends ViewerDebrisEntry {
   id?: string;
 }
 
+export interface NavigationPositionRequest {
+  shipId: string;
+  destinationMarketId: string;
+  candidateBodyId?: string;
+}
+
+export interface NavigationEstimateOptions {
+  scenarioCruiseSpeedKmPerSec?: number;
+}
+
+export interface NavigationPositionVector {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export type NavigationPreviewEligibility =
+  | { status: 'ineligible'; reason: 'KNOWN_INVALID_DESTINATION' | 'KNOWN_INVALID_SOURCE' }
+  | { status: 'eligible-with-warnings'; reason: 'CLEARANCE_UNVERIFIED' };
+
+export interface SupportedNavigationPositionState {
+  status: 'supported';
+  solarSystemId: string;
+  coordinateBasisId: string;
+  epochMs: number;
+  departure: { shipId: string; positionKm: NavigationPositionVector };
+  destination: { marketId: string; hostBodyId?: string; positionKm: NavigationPositionVector };
+  candidates: Array<{ bodyId: string; positionKm: NavigationPositionVector }>;
+  provenance?: { evaluationModelId: string; sourceRevision: string; positionToleranceKm: number };
+  previewEligibility: NavigationPreviewEligibility;
+}
+
+export interface UnsupportedNavigationPositionState {
+  status: 'unsupported';
+  reason: string;
+  message: string;
+}
+
+export type NavigationPositionState = SupportedNavigationPositionState | UnsupportedNavigationPositionState;
+
+export interface SupportedNavigationRouteEstimate {
+  status: 'supported';
+  solarSystemId: string;
+  departure: { shipId: string };
+  destination: { marketId: string };
+  coordinateBasisId: string;
+  referenceEpochMs: number;
+  positionEvaluationModelId: string;
+  estimationModelId: string;
+  distanceKm: number;
+  classification: 'hypothetical-not-eta';
+  assumptions: {
+    endpointsFrozen: true;
+    constantScenarioSpeed: true;
+    accelerationBrakingOmitted: true;
+    assistSpeedChangesOmitted: true;
+    movementDuringTripOmitted: true;
+  };
+  warnings: ['CLEARANCE_UNVERIFIED'];
+  duration:
+    | { status: 'unavailable'; reason: 'SCENARIO_SPEED_NOT_SUPPLIED' }
+    | {
+        status: 'estimated';
+        estimatedDurationSec: number;
+        scenarioCruiseSpeedKmPerSec: number;
+        speedProvenance: 'caller-supplied-scenario';
+      };
+}
+
+export interface RejectedNavigationRouteEstimate {
+  status: 'invalid' | 'unsupported' | 'ineligible' | 'failed';
+  reason: string;
+  message: string;
+}
+
+export type NavigationRouteEstimate = SupportedNavigationRouteEstimate | RejectedNavigationRouteEstimate;
+
+export interface PairedNavigationEstimate {
+  success: boolean;
+  association: 'same-response-direct-endpoints';
+  estimate: NavigationRouteEstimate;
+}
+
+export interface NavigationPredictionOptions {
+  scenarioCruiseSpeedKmPerSec: number;
+}
+
+export interface NavigationPredictionConvergence {
+  iterations: number;
+  residualMs: number;
+}
+
+export interface SupportedNavigationPrediction {
+  status: 'supported';
+  solarSystemId: 'sol';
+  coordinateBasisId: 'stellar:sol:catalog-cartesian:v1';
+  positionEvaluationModelId: 'sol-catalog-kepler-position-v1';
+  predictionModelId: 'constant-speed-straight-legs-moving-targets-v1';
+  timeScaleId: 'stellar:unix-ms-uniform:v1';
+  sourceRevision: string;
+  classification: 'illustrative-not-eta';
+  scenarioCruiseSpeedKmPerSec: number;
+  speedProvenance: 'caller-supplied-scenario';
+  departure: { shipId: string; epochMs: number; positionKm: NavigationPositionVector };
+  encounter: {
+    bodyId: string;
+    epochMs: number;
+    positionKm: NavigationPositionVector;
+    convergence: NavigationPredictionConvergence;
+  };
+  arrival: {
+    marketId: string;
+    hostBodyId: string;
+    epochMs: number;
+    positionKm: NavigationPositionVector;
+    hostPositionKm: NavigationPositionVector;
+    convergence: NavigationPredictionConvergence;
+  };
+  assumptions: {
+    legDistanceStraightLine: true;
+    constantScenarioSpeed: true;
+    accelerationBrakingOmitted: true;
+    gravityAndAssistEffectsOmitted: true;
+    departureFixedAtNavigationEpoch: true;
+    encounterAtBodyCenter: true;
+  };
+  warnings: ['CLEARANCE_UNVERIFIED'];
+}
+
+export interface PairedNavigationPrediction {
+  success: boolean;
+  association: 'same-response-navigation-sources';
+  prediction: SupportedNavigationPrediction | RejectedNavigationRouteEstimate;
+}
+
 export interface SolarSystemGetRequest {
   playerName: string;
   sessionKey: string;
@@ -185,11 +320,16 @@ export interface SolarSystemGetRequest {
   requestIdentity?: SolarSystemGetRequestIdentity;
   asOf?: string;
   requestId?: string;
+  navigation?: NavigationPositionRequest;
+  navigationEstimate?: NavigationEstimateOptions;
+  navigationPrediction?: NavigationPredictionOptions;
 }
 
 /** Naming fields are independently defined by solar-system-get-response.schema.json. */
-export interface SolarSystemGetSummary
-  extends Omit<SolarSystemSummary, 'displayName' | 'settlementName' | 'catalogName' | 'aliases'> {
+export interface SolarSystemGetSummary extends Omit<
+  SolarSystemSummary,
+  'displayName' | 'settlementName' | 'catalogName' | 'aliases'
+> {
   /** Authoritative combined label; do not reconstruct from secondary fields. */
   displayName: string;
   settlementName: string | null;
@@ -207,6 +347,9 @@ export interface SolarSystemGetResponse {
   solarSystem?: SolarSystemGetSummary;
   stars?: CanonicalViewerBody[];
   bodies: CanonicalViewerBody[];
+  navigationState?: NavigationPositionState;
+  navigationEstimate?: PairedNavigationEstimate;
+  navigationPrediction?: PairedNavigationPrediction;
   requestId?: string;
 }
 
