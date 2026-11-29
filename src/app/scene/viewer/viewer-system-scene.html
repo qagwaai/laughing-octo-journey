@@ -1,4 +1,36 @@
 <ngt-color *args="['#02060f']" attach="background" />
+@if (routeChoices().length) {
+<app-viewer-navigation-route
+  [choices]="routeChoices()"
+  [selected]="selectedRoute()"
+  [distanceMode]="distanceMode()"
+  [bodies]="nonStars()"
+  [surfaces]="bodySurfaces()"
+  (markerSelected)="routeMarkerSelected.emit($event)"
+  (illustrationUnavailableChange)="routeIllustrationUnavailableChange.emit($event)"
+/>
+}
+@if (navigationState(); as state) {
+<app-viewer-navigation-preview
+  [state]="state"
+  [distanceMode]="distanceMode()"
+  [destinationLabel]="navigationDestinationLabel()"
+  [candidateLabel]="navigationCandidateLabel()"
+  [routePoints]="navigationRoutePoints()"
+  (detourUnavailableChange)="navigationDetourUnavailableChange.emit($event)"
+/>
+} @if (predictionState(); as state) {
+<app-viewer-navigation-preview
+  [state]="state"
+  [predictionStyle]="true"
+  [showDirectReference]="false"
+  [distanceMode]="distanceMode()"
+  [destinationLabel]="predictionDestinationLabel()"
+  [candidateLabel]="predictionCandidateLabel()"
+  [routePoints]="predictionRoutePoints()"
+  (detourUnavailableChange)="predictionDetourUnavailableChange.emit($event)"
+/>
+}
 <ngt-ambient-light [intensity]="0.15" [color]="starFillColor()" />
 @for (light of starLights(); track light.id) {
 <ngt-point-light
