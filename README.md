@@ -17,6 +17,19 @@ This is a template to get started with Angular Three.
 - Run `npm start` to start the development server.
 - Run `npm run start:host` to bind the development server to all network interfaces, then open `http://<your-computer's-LAN-IP>:4200` from another device on the same network. Allow port 4200 through your firewall if needed; this does not expose the app to the public internet.
 
+### Remember my handle
+
+On Login, **Remember my handle on this device** appears below Password.
+It shares the handle saved by Register and stores only the handle locally in
+this browser, never the password.
+
+- If a saved handle exists, Login prefills it, checks the checkbox, and focuses Password.
+- Otherwise, the checkbox starts unchecked and Player Name receives focus.
+- A successful login with the checkbox checked saves the submitted, trimmed handle.
+- To forget a saved handle, uncheck the checkbox and log in successfully.
+- Failed logins leave the saved handle unchanged.
+- The label and help text are available in English and Italian.
+
 ### Game settings
 
 Open **Settings** (the gear icon immediately above **Logout**) in the operations
@@ -56,6 +69,32 @@ moving focus to a form control, clears held movement and releases pointer lock.
 The scene keeps running. Inputs, textareas, selects, editable content, buttons,
 and links retain their normal keyboard behavior. Escape in the debug drawer
 closes that drawer; Escape in the left pane does not control the ship scene.
+
+### Ship and stellar viewer navigation
+
+In the Stellar Viewer system details, use the external-view icon beside an
+owned ship to open its Ship Hangar and exterior view. This selects that ship as
+the active ship.
+
+In Ship Hangar, **View in Star System** opens the ship's system details and
+targets the ship in the viewer without changing the active ship. The action is
+disabled when the ship ID or usable location is missing or invalid; it does not
+verify that the reported system exists.
+
+See [Viewer navigation and validation](docs/viewer-architecture-decision.md#ship-hangar-and-viewer-navigation-implemented-2026-11-14)
+for the location requirements and implementation details.
+
+Station rows also offer **Plan route to...** for the active ship in the same
+system. The preview shows projected markers, a separate hypothetical direct
+distance, and an optional broad illustrative sweep around one candidate.
+Select one planet/moon and explicitly enter a scenario speed (120–10000 km/s)
+to **Calculate prediction**: distinct future encounter/arrival markers and
+illustrative game-time labels are shown while the frozen direct baseline stays
+separate. Speed has no default; **Clear prediction** restores the original
+preview. This does not move the ship or calculate a gravity assist, ETA, travel
+duration, or physical clearance.
+See [Ship navigation implementation and handoff](docs/ship-navigation-2026-11-14.md)
+for the accepted UX, validation results, limitations, and deferred work.
 
 ### Strict Dev Server (fail-closed serving)
 
