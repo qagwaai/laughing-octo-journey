@@ -108,7 +108,7 @@
     "@analogjs/vite-plugin-angular": "^2.9.2",
     "@analogjs/vitest-angular": "^2.9.2",
     "@angular/build": "21.2.29",
-    "@angular/cli": "21.2.29",
+    "@angular/cli": "22.3.0",
     "@angular/compiler-cli": "21.2.26",
     "@angular/localize": "21.2.26",
     "@eslint/js": "^10.0.1",
