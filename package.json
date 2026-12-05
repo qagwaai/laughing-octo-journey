@@ -130,7 +130,10 @@
     "vitest": "^4.1.12"
   },
   "overrides": {
-    "vite": "7.3.7"
+    "vite": "7.3.7",
+    "engine.io-client": {
+      "ws": "^8.23.1"
+    }
   },
   "prettier": {
     "printWidth": 120,
