@@ -93,6 +93,23 @@ Angular 21, TypeScript 5.9, Vitest 4, and its matching coverage provider remain
 unchanged. Moving to Vitest 5 is a separate migration with Angular builder and
 Angular Three compatibility prerequisites.
 
+## E2E CI seed fixture
+
+The GitHub Actions Playwright workflow checks out Forge, starts it with MongoDB,
+and sets `SEED_PACKAGE_DIRECTORY` to a runner-temporary directory. Before
+startup, [`scripts/create-e2e-seed-package.mjs`](../scripts/create-e2e-seed-package.mjs)
+uses Forge's seed builders to create a compact synthetic package. It runs Forge's
+component and schema validators and verifies the generated package manifest and
+hashes. The workflow does not download or depend on the full production seed
+archive.
+
+When Forge changes required seed components, schemas, or manifest rules, update
+the synthetic generator and verify it against the checked-out Forge version.
+Keep this fixture small and deterministic; do not replace it with a production
+archive dependency. If the Playwright run fails before producing JUnit output,
+the summary step skips report generation to avoid a secondary failure. The
+Playwright step's result remains authoritative and is not changed by that skip.
+
 ## Temporary E2E runner pin
 
 The Playwright workflow temporarily uses `ubuntu-22.04` with its existing

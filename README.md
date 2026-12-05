@@ -192,7 +192,7 @@ If you add a new e2e test:
 
 - **Local development**: Run your targeted partition (`e2e:auth-route`, `e2e:3d`, or `e2e:stateful`)
 - **Pre-commit**: Run the full suite (`e2e:full`) to catch cross-partition breakage
-- **CI**: Full suite is the merge gate
+- **CI**: The GitHub Actions workflow runs the full suite against Forge and MongoDB using a generated synthetic seed package, not the production seed archive. See [the E2E CI fixture policy](docs/testing-policy.md#e2e-ci-seed-fixture).
 
 ## SW-13 Stabilization Governance
 

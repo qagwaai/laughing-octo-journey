@@ -64,6 +64,9 @@ jobs:
         working-directory: server
         run: npm ci
 
+      - name: Create synthetic E2E seed package
+        run: node frontend/scripts/create-e2e-seed-package.mjs server "${{ runner.temp }}/forge-e2e-seed"
+
       # ── Install Playwright browsers ──────────────────────────────────────────
       - name: Install Playwright browsers
         working-directory: frontend
@@ -74,6 +77,7 @@ jobs:
         working-directory: server
         env:
           MONGODB_URI: mongodb://localhost:27017/forge-e2e
+          SEED_PACKAGE_DIRECTORY: ${{ runner.temp }}/forge-e2e-seed
           PORT: 3000
           NODE_ENV: test
         run: |
@@ -108,7 +112,7 @@ jobs:
         if: always()
         working-directory: frontend
         run: |
-          node -e "const fs=require('node:fs'); const path='test-results/playwright-junit.xml'; if(!fs.existsSync(path)){console.error('Missing JUnit report at '+path); process.exit(1);} const xml=fs.readFileSync(path,'utf8'); const suites=[...xml.matchAll(/<testsuite\b[^>]*>/g)].map((m)=>m[0]); const totals={tests:0,failures:0,errors:0,skipped:0,time:0}; const readAttr=(tag,name)=>{const match=tag.match(new RegExp(name+'=\"([^\"]+)\"')); return match?Number(match[1]):0;}; for(const tag of suites){totals.tests+=readAttr(tag,'tests'); totals.failures+=readAttr(tag,'failures'); totals.errors+=readAttr(tag,'errors'); totals.skipped+=readAttr(tag,'skipped'); totals.time+=readAttr(tag,'time');} const failed=totals.failures+totals.errors; const passed=Math.max(totals.tests-failed-totals.skipped,0); const lines=['# Playwright E2E Summary','','- Total: '+totals.tests,'- Passed: '+passed,'- Failed: '+failed,'- Skipped: '+totals.skipped,'- Duration (seconds): '+totals.time.toFixed(2)]; fs.mkdirSync('test-results/summary',{recursive:true}); fs.writeFileSync('test-results/summary/e2e-summary.md',lines.join('\n')+'\n'); fs.writeFileSync('test-results/summary/e2e-summary.json',JSON.stringify({total:totals.tests,passed,failed,skipped:totals.skipped,durationSeconds:Number(totals.time.toFixed(2))},null,2)+'\n'); if(process.env.GITHUB_STEP_SUMMARY){fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n');}"
+          node -e "const fs=require('node:fs'); const path='test-results/playwright-junit.xml'; if(!fs.existsSync(path)){console.warn('Skipping E2E summary because the Playwright JUnit report was not created.'); process.exit(0);} const xml=fs.readFileSync(path,'utf8'); const suites=[...xml.matchAll(/<testsuite\b[^>]*>/g)].map((m)=>m[0]); const totals={tests:0,failures:0,errors:0,skipped:0,time:0}; const readAttr=(tag,name)=>{const match=tag.match(new RegExp(name+'=\"([^\"]+)\"')); return match?Number(match[1]):0;}; for(const tag of suites){totals.tests+=readAttr(tag,'tests'); totals.failures+=readAttr(tag,'failures'); totals.errors+=readAttr(tag,'errors'); totals.skipped+=readAttr(tag,'skipped'); totals.time+=readAttr(tag,'time');} const failed=totals.failures+totals.errors; const passed=Math.max(totals.tests-failed-totals.skipped,0); const lines=['# Playwright E2E Summary','','- Total: '+totals.tests,'- Passed: '+passed,'- Failed: '+failed,'- Skipped: '+totals.skipped,'- Duration (seconds): '+totals.time.toFixed(2)]; fs.mkdirSync('test-results/summary',{recursive:true}); fs.writeFileSync('test-results/summary/e2e-summary.md',lines.join('\n')+'\n'); fs.writeFileSync('test-results/summary/e2e-summary.json',JSON.stringify({total:totals.tests,passed,failed,skipped:totals.skipped,durationSeconds:Number(totals.time.toFixed(2))},null,2)+'\n'); if(process.env.GITHUB_STEP_SUMMARY){fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n');}"
 
       # ── Upload results ───────────────────────────────────────────────────────
       - name: Upload Playwright HTML report

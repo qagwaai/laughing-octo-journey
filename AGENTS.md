@@ -207,6 +207,7 @@ PLAYWRIGHT_HTML_OPEN=never npx playwright test e2e/tests/market-hub-by-location.
 - When server data replaces a local fallback, wait for and act on the authoritative fixture ID rather than accepting the first transient item.
 - For timer-driven angular-three scenes, prefer Playwright Clock `fastForward()` plus stable UI-state assertions; `runFor()` may process every animation frame and exhaust the test budget under full-suite load.
 - Reuse `ensureCharacterListReady` for character-list setup and recovery instead of creating another URL/count/login recovery loop.
+- The GitHub Actions E2E workflow creates a synthetic Forge seed package with `scripts/create-e2e-seed-package.mjs`; do not make E2E setup depend on the full production seed archive. Keep the fixture aligned with Forge validators; see `docs/testing-policy.md`.
 - Use coverage target context from `docs/testing-policy.md`.
 
 ## Coding Guidance for AI Changes
