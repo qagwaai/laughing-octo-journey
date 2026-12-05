@@ -79,7 +79,7 @@
     "@angular/platform-browser": "21.2.26",
     "@angular/platform-browser-dynamic": "21.2.26",
     "@angular/router": "21.2.26",
-    "@monogrid/gainmap-js": "^3.7.2",
+    "@monogrid/gainmap-js": "^3.7.4",
     "@pmndrs/cannon-worker-api": "^2.4.0",
     "@pmndrs/vanilla": "^1.24.0",
     "angular-three": "^4.0.0",
