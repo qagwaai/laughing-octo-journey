@@ -93,6 +93,14 @@ Angular 21, TypeScript 5.9, Vitest 4, and its matching coverage provider remain
 unchanged. Moving to Vitest 5 is a separate migration with Angular builder and
 Angular Three compatibility prerequisites.
 
+## Dependency update compatibility
+
+Keep Node types aligned with the Node 24 runtime and Vitest/coverage on version 4
+while Angular 21 build tooling requires it. Dependabot groups Vitest updates and
+defers unsupported majors. Angular Three currently requires Three.js below
+0.183, and Angular Three Soba does not support the proposed Troika 0.54 upgrade.
+Revisit these ignores when upstream peer ranges support the new versions.
+
 ## E2E CI seed fixture
 
 The GitHub Actions Playwright workflow checks out Forge, starts it with MongoDB,
