@@ -19,7 +19,6 @@ const { MessageHandlerContext } = serverRequire('./src/handlers/message-handler-
 const { createSeedMarketPayload } = serverRequire('./src/handlers/context/context-bootstrap-service');
 const { materializeStationSnapshotAsync } = serverRequire('./src/handlers/context/orbital-math');
 const { buildSeededCelestialBodiesForSolarSystem } = serverRequire('./src/model/solar-system-celestial-seed');
-const { buildSeededMarketsForSolarSystem } = serverRequire('./src/model/solar-system-market-seed');
 const { sha256 } = serverRequire('./src/model/copper-vale-catalog-reconciliation');
 const { validateSeedComponents } = serverRequire('./src/db/service/seed-components-validation');
 const { validateSeedSchemas } = serverRequire('./src/db/service/seed-schema-validation');
@@ -94,25 +93,6 @@ function zip(files) {
   return Buffer.concat([...localRecords, directory, end]);
 }
 
-async function buildPreservedMarkets(systemId) {
-  const context = new MessageHandlerContext({
-    databaseService: null,
-    log: () => {},
-    getCurrentTimestamp: () => EPOCH,
-  });
-  const bodies = buildSeededCelestialBodiesForSolarSystem(systemId, EPOCH);
-  const bodiesById = new Map(bodies.map((body) => [body.id, body]));
-  context.getCelestialBodyByIdAsync = async (id) => bodiesById.get(id) || null;
-
-  const markets = [];
-  for (const definition of buildSeededMarketsForSolarSystem(systemId, EPOCH)) {
-    const payload = createSeedMarketPayload(context, definition, EPOCH);
-    markets.push(await materializeStationSnapshotAsync(context, payload));
-  }
-  if (!markets.length) throw new Error(`No synthetic legacy markets generated for ${systemId}`);
-  return markets;
-}
-
 function linkedPlan(payload) {
   return { ...payload, planSha256: sha256(payload) };
 }
@@ -126,18 +106,47 @@ async function buildDeliveryArchive(preservedBySystem) {
 
   for (const systemId of nonSolSystems) {
     const markets = preservedBySystem[systemId];
+    const bodies = buildSeededCelestialBodiesForSolarSystem(systemId, EPOCH);
+    const host = bodies.find((body) => body.bodyType === 'planet');
+    if (!host || !Number.isFinite(host.physicalCatalog?.meanRadiusKm)) {
+      throw new Error(`No synthetic market host found for ${systemId}`);
+    }
+    const context = new MessageHandlerContext({
+      databaseService: null,
+      log: () => {},
+      getCurrentTimestamp: () => EPOCH,
+    });
+    const bodiesById = new Map(bodies.map((body) => [body.id, body]));
+    context.getCelestialBodyByIdAsync = async (id) => bodiesById.get(id) || null;
+    const orbit = nonStationMarket.trajectory.orbit;
+    const payload = createSeedMarketPayload(
+      context,
+      {
+        ...nonStationMarket,
+        marketId: `e2e-${systemId}-bulk-market`,
+        solarSystemId: systemId,
+        spatial: { ...nonStationMarket.spatial, solarSystemId: systemId },
+        trajectory: {
+          kind: 'orbital-elements',
+          orbit: {
+            ...orbit,
+            anchorBodyId: host.id,
+            anchorBodyName: host.displayName,
+            semiMajorAxisKm: (host.physicalCatalog.meanRadiusKm + 5500) / (1 - orbit.eccentricity),
+            epoch: EPOCH,
+          },
+        },
+      },
+      EPOCH,
+    );
+    const market = await materializeStationSnapshotAsync(context, payload);
     const bulkPayload = {
       schemaVersion: 'non-sol-bulk-hypothetical-v1',
       systemId,
       status: 'ready',
-      baseBodies: [],
+      baseBodies: bodies,
       generatedBodies: [],
-      market: {
-        ...nonStationMarket,
-        marketId: `e2e-${systemId}-bulk-market`,
-        solarSystemId: systemId,
-        ...(nonStationMarket.spatial ? { spatial: { ...nonStationMarket.spatial, solarSystemId: systemId } } : {}),
-      },
+      market,
     };
     const bulkPlan = linkedPlan(bulkPayload);
     const densityPlan = linkedPlan({
@@ -162,7 +171,12 @@ async function buildDeliveryArchive(preservedBySystem) {
 }
 
 const preservedBySystem = Object.fromEntries(
-  await Promise.all(nonSolSystems.map(async (systemId) => [systemId, await buildPreservedMarkets(systemId)])),
+  nonSolSystems.map((systemId) => [
+    systemId,
+    serverRequire('./data/non-sol-market-density-baseline-v2.json').markets.filter(
+      (market) => market.solarSystemId === systemId,
+    ),
+  ]),
 );
 const sol = await buildSol();
 const copperVale = buildCopperVale();

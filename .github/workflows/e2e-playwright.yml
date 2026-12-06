@@ -67,6 +67,12 @@ jobs:
       - name: Create synthetic E2E seed package
         run: node frontend/scripts/create-e2e-seed-package.mjs server "${{ runner.temp }}/forge-e2e-seed"
 
+      - name: Validate synthetic seed startup preflight
+        working-directory: server
+        env:
+          STELLAR_SEED_CANDIDATE: ${{ runner.temp }}/forge-e2e-seed/seed-package-v1.0.0.zip
+        run: node --test --test-name-pattern="full candidate preflight against empty offline models" test/seed-mongo-repository.test.js
+
       # ── Install Playwright browsers ──────────────────────────────────────────
       - name: Install Playwright browsers
         working-directory: frontend

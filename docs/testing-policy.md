@@ -103,6 +103,12 @@ component and schema validators and verifies the generated package manifest and
 hashes. The workflow does not download or depend on the full production seed
 archive.
 
+Synthetic non-Sol markets orbit bodies included in their delivery plans. Legacy
+market placements come from Forge's checked-in density baseline, preserving the
+exact trajectories required by its startup checks. After generation, the
+workflow runs Forge's full candidate preflight test against empty offline models
+to catch cross-record failures that component and schema validation do not cover.
+
 The workflow starts Forge directly with `node src/server.js` so the E2E
 `MONGODB_URI` is not overwritten by Forge's npm start script. Its standard
 streams are detached from the startup step and output is saved as the
