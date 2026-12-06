@@ -81,20 +81,26 @@ jobs:
           PORT: 3000
           NODE_ENV: test
         run: |
-          npm start &
+          nohup node src/server.js > "${{ runner.temp }}/forge-server.log" 2>&1 < /dev/null &
           echo "SERVER_PID=$!" >> "$GITHUB_ENV"
 
       - name: Wait for Forge server to be ready
         run: |
           echo "Waiting for server on port 3000..."
           for i in $(seq 1 30); do
-            if curl -sf http://localhost:3000/health > /dev/null 2>&1; then
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              echo "Forge exited before becoming ready." >&2
+              cat "${{ runner.temp }}/forge-server.log"
+              exit 1
+            fi
+            if curl --max-time 2 -sf http://localhost:3000/health > /dev/null 2>&1; then
               echo "Server is ready."
               exit 0
             fi
             sleep 2
           done
           echo "Server did not become ready in time." >&2
+          cat "${{ runner.temp }}/forge-server.log"
           exit 1
 
       # ── Run Playwright E2E suite ─────────────────────────────────────────────
@@ -107,6 +113,21 @@ jobs:
           SOCKET_BASE_URL: http://localhost:3000
           PLAYWRIGHT_JUNIT_OUTPUT_NAME: test-results/playwright-junit.xml
         run: npm run e2e -- --reporter=html,junit
+
+      - name: Stop Forge server
+        if: always() && env.SERVER_PID != ''
+        run: |
+          if kill -0 "$SERVER_PID" 2>/dev/null; then
+            kill "$SERVER_PID"
+          fi
+
+      - name: Upload Forge server log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: forge-server-log
+          path: ${{ runner.temp }}/forge-server.log
+          retention-days: 30
 
       - name: Generate E2E summary artifact
         if: always()

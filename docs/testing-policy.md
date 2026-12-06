@@ -103,6 +103,12 @@ component and schema validators and verifies the generated package manifest and
 hashes. The workflow does not download or depend on the full production seed
 archive.
 
+The workflow starts Forge directly with `node src/server.js` so the E2E
+`MONGODB_URI` is not overwritten by Forge's npm start script. Its standard
+streams are detached from the startup step and output is saved as the
+`forge-server-log` artifact. Readiness checks fail immediately if the process
+exits and print the log on failure; the workflow stops that process after tests.
+
 When Forge changes required seed components, schemas, or manifest rules, update
 the synthetic generator and verify it against the checked-out Forge version.
 Keep this fixture small and deterministic; do not replace it with a production
