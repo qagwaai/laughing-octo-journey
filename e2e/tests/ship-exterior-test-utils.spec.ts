@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { ShipExteriorBareSceneTestApi } from '../../src/app/scene/ship-exterior/ship-exterior-bare-scene-test-api';
+import { firstTargetCelestialBodies } from '../fixtures/first-target-full-mission-flow-scenario';
 import {
   registerMissionCharacterList,
   registerMissionGameJoin,
@@ -66,7 +67,7 @@ function sensorArrayInventoryItem() {
 function registerShipExteriorSessionHandlers(
   mock: SocketIOMock,
   options: {
-    missionStatus: 'active' | 'started';
+    missionStatus: 'active' | 'available';
     includeSensorArray?: boolean;
     includeLaunchItemHandler?: boolean;
     includeShipStatus?: boolean;
@@ -82,6 +83,8 @@ function registerShipExteriorSessionHandlers(
   } = options;
 
   const inventory = [baseDroneInventoryItem(), ...(includeSensorArray ? [sensorArrayInventoryItem()] : [])];
+  const celestialBodies = firstTargetCelestialBodies(TEST_CHARACTER_ID);
+  const destroyedBodyIds = new Set<string>();
   const ship = {
     id: 'ship-1',
     name: 'Starter Pod',
@@ -130,7 +133,7 @@ function registerShipExteriorSessionHandlers(
       solarSystemId: 'sol',
       positionKm: { x: 1_000_000, y: 0, z: 0 },
       distanceKm: 900_000,
-      celestialBodies: [],
+      celestialBodies: celestialBodies.filter((body) => !destroyedBodyIds.has(body.id)),
     },
   }));
 
@@ -184,6 +187,9 @@ function registerShipExteriorSessionHandlers(
         itemId?: string;
         itemType?: string;
       };
+      if (payload.targetCelestialBodyId) {
+        destroyedBodyIds.add(payload.targetCelestialBodyId);
+      }
       return {
         event: 'launch-item-response',
         data: {
@@ -816,12 +822,12 @@ test.describe('Ship Exterior Test Utilities', () => {
 
   });
 
-  test('preserves completed local gate when backend reports started without statusDetail', async ({ page }) => {
+  test('preserves completed local gate when backend reports available without statusDetail', async ({ page }) => {
     const mock = new SocketIOMock(page);
     await mock.setup();
 
     registerShipExteriorSessionHandlers(mock, {
-      missionStatus: 'started',
+      missionStatus: 'available',
       includeShipStatus: false,
     });
 
