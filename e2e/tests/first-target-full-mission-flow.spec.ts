@@ -134,7 +134,7 @@ test.describe('First Target Mission Flow', () => {
     }, ironSampleId);
 
     await expect.poll(() => launchItemRequests.length).toBeGreaterThan(0);
-    expect(launchItemRequests[0]?.targetCelestialBodyId).not.toBe(ironSampleId);
+    expect(launchItemRequests[0]?.targetCelestialBodyId).toBe(ironSampleId);
     expect(
       celestialBodyUpsertRequests.some(
         (upsert) =>

@@ -1,9 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { OPENING_STAGE_TIMINGS_MS } from '../../src/app/model/opening-sequence';
-import { setupLocaleOpeningMissionFlowTest } from '../fixtures/locale-opening-mission-flow-scenario';
+import {
+  loginWithItalianLocale,
+  setupLocaleOpeningMissionFlowTest,
+} from '../fixtures/locale-opening-mission-flow-scenario';
 
 test.describe('Cold boot refresh context', () => {
-  test('keeps the selected ship after refreshing the in-progress mission scene', async ({ page }) => {
+  test('rehydrates the selected ship after explicit login and rejoin following refresh', async ({ page }) => {
     const { gameShell, mock } = await setupLocaleOpeningMissionFlowTest(page, {
       characterId: 'char-refresh-ship',
       characterName: 'Nova',
@@ -22,18 +25,21 @@ test.describe('Cold boot refresh context', () => {
     await page.reload();
     await reconnectAfterReload;
 
+    await expect(page).toHaveURL(/left:login/);
+    await loginWithItalianLocale(page, mock);
+    await gameShell.joinGame();
     await expect(page).toHaveURL(/ship-exterior-view/);
     await expect(shipBadge).toContainText('Astra Pod');
     await expect(shipBadge).not.toHaveClass(/no-ship/);
   });
 
-  test('keeps the cold-boot scan flow usable after page refresh', async ({ page }) => {
+  test('resumes cold boot after explicit login and rejoin following refresh', async ({ page }) => {
     await page.clock.install();
 
     const { gameShell, mock } = await setupLocaleOpeningMissionFlowTest(page, {
       characterId: 'char-refresh-1',
       characterName: 'Nova',
-      missionStatus: 'not-started',
+      missionStatus: 'available',
       includeMissionAndShipHandlers: true,
     });
 
@@ -43,8 +49,11 @@ test.describe('Cold boot refresh context', () => {
     const reconnectAfterReload = mock.waitForNextConnect();
     mock.reset();
     await page.reload();
-    await expect(page).toHaveURL(/left:opening-cold-boot/, { timeout: 10_000 });
     await reconnectAfterReload;
+    await expect(page).toHaveURL(/left:login/, { timeout: 10_000 });
+    await loginWithItalianLocale(page, mock);
+    await gameShell.joinGame();
+    await expect(page).toHaveURL(/left:opening-cold-boot/, { timeout: 10_000 });
 
     // The installed clock continues in real time, so a loaded component may
     // already be at any cinematic stage under suite load. Jump beyond every

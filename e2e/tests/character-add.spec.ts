@@ -3,7 +3,7 @@ import { characterAddResponse, characterListResponse, setupCharacterAddTest } fr
 import { TEST_PLAYER } from '../helpers/auth-helper';
 
 test.describe('Character Add — from character list', () => {
-  test('adds a character, runs starter-ship chain, and shows the new character in list', async ({ page }) => {
+  test('adds a character without replaying starter-ship writes and shows it in the list', async ({ page }) => {
     const { mock, characterListPage, characterSetupPage } = await setupCharacterAddTest(page);
 
     const emittedEvents: string[] = [];
@@ -103,8 +103,6 @@ test.describe('Character Add — from character list', () => {
     await expect(page).toHaveURL(/left:character-list/, { timeout: 15000 });
 
     await expect.poll(() => !!requests.add).toBe(true);
-    await expect.poll(() => !!requests.shipList).toBe(true);
-    await expect.poll(() => !!requests.shipUpsert).toBe(true);
 
     expect(requests.add).toEqual(
       expect.objectContaining({
@@ -113,37 +111,7 @@ test.describe('Character Add — from character list', () => {
         sessionKey: 'test-session-key-abc123',
       }),
     );
-    expect(requests.shipList).toEqual(
-      expect.objectContaining({
-        playerName: TEST_PLAYER,
-        sessionKey: 'test-session-key-abc123',
-        owner: {
-          ownerType: 'player-character',
-          characterId: 'char-new-001',
-        },
-      }),
-    );
-
-    expect(requests.shipUpsert).toMatchObject({
-      playerName: TEST_PLAYER,
-      characterId: 'char-new-001',
-      sessionKey: 'test-session-key-abc123',
-      ship: { id: 'starter-ship-001' },
-    });
-
-    expect(emittedEvents).toEqual(
-      expect.arrayContaining(['character-add-request', 'ship-list-by-owner-request', 'ship-upsert-request']),
-    );
-
-    // Item upsert is conditional: it only fires when starter ship inventory
-    // does not already include the expendable dart drone.
-    if (emittedEvents.includes('item-upsert-request')) {
-      expect(requests.itemUpsert).toMatchObject({
-        playerName: TEST_PLAYER,
-        sessionKey: 'test-session-key-abc123',
-        item: { owningCharacterId: 'char-new-001' },
-      });
-    }
+    expect(emittedEvents).toEqual(['character-add-request']);
 
     await characterListPage.expectCharacterCount(1);
     await expect(characterListPage.characterName(0)).toHaveText('Nova Prime');

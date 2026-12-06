@@ -54,7 +54,6 @@ export function registerSharedSessionHandlers(mock: SocketIOMock): void {
   registerMarketSharedSession(mock, {
     character: MARKET_HUB_DOCKING_CHARACTER,
     ships: [MARKET_HUB_DOCKING_SHIP_WITH_POSITION],
-    joinEvent: 'game-join',
   });
 }
 

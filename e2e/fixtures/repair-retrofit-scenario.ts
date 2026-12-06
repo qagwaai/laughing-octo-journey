@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 import { TEST_PLAYER } from '../helpers/auth-helper';
 import { GameShellPage } from '../page-objects/game-shell.page';
+import { characterListResponse as buildCharacterListResponse } from './character-list-scenario';
+import { gameJoinResponse } from './shared-session-bootstrap';
 import { SocketIOMock } from './socket-mock';
 
 const REPAIR_RETROFIT_CHARACTER_ID = 'char-repair-e2e';
@@ -12,11 +14,8 @@ export function registerRepairMockDefault(mock: SocketIOMock): void {
 export function configureRepairMock(mock: SocketIOMock, options: { usableShipSpatial: boolean }): void {
   mock.on('character-list-request', () => ({
     event: 'character-list-response',
-    data: {
-      success: true,
-      message: '',
-      playerName: TEST_PLAYER,
-      characters: [
+    data: buildCharacterListResponse(
+      [
         {
           id: REPAIR_RETROFIT_CHARACTER_ID,
           characterName: 'Repair Pilot',
@@ -24,10 +23,12 @@ export function configureRepairMock(mock: SocketIOMock, options: { usableShipSpa
           missions: [{ missionId: 'first-target', status: 'active' }],
         },
       ],
-    },
+      TEST_PLAYER,
+      '',
+    ),
   }));
 
-  mock.on('game-join-request', () => null);
+  mock.on('game-join-request', gameJoinResponse);
 
   mock.on('ship-list-by-owner-request', () => ({
     event: 'ship-list-by-owner-response',

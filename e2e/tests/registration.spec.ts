@@ -1,10 +1,5 @@
 import { expect, test } from '@playwright/test';
-import {
-  LOGIN_RESPONSE,
-  REGISTER_RESPONSE,
-  characterListResponse,
-  setupSuccessfulRegistrationMock,
-} from '../fixtures/registration-scenario';
+import { characterListResponse, setupSuccessfulRegistrationMock } from '../fixtures/registration-scenario';
 import { LoginPage } from '../page-objects/login.page';
 import { RegistrationPage } from '../page-objects/registration.page';
 
@@ -57,12 +52,12 @@ test.describe('Registration', () => {
     await expect(registrationPage.submitButton).toBeEnabled();
   });
 
-  test('submit button uses create-account-and-login copy', async ({ page }) => {
-    await expect(registrationPage.submitButton).toHaveText('Create Account and Login');
+  test('submit button uses create-account copy', async ({ page }) => {
+    await expect(registrationPage.submitButton).toHaveText('Create Account');
   });
 
-  test('auto-logs in and redirects to character list after successful registration', async ({ page }) => {
-    const { mock } = await setupSuccessfulRegistrationMock(page);
+  test('returns to login without authenticating after successful registration', async ({ page }) => {
+    const { mock, loginRequests } = await setupSuccessfulRegistrationMock(page);
 
     mock.on('character-list-request', () => ({
       event: 'character-list-response',
@@ -73,10 +68,9 @@ test.describe('Registration', () => {
     await mock.connected;
 
     await registrationPage.register('validplayer', 'player@example.com', 'password123');
-    // Deterministic fallback deliveries for heavily parallelized runs.
-    mock.push('register-response', REGISTER_RESPONSE);
-    mock.push('login-response', LOGIN_RESPONSE);
-    await expect(page).toHaveURL(/left:character-list/, { timeout: 10_000 });
+    await expect(page).toHaveURL(/left:login/, { timeout: 10_000 });
+    await expect(loginPage.playerNameInput).toBeVisible();
+    expect(loginRequests).toEqual([]);
   });
 
   test('stores opted-in handle and prefills login player name', async ({ page }) => {
@@ -91,11 +85,7 @@ test.describe('Registration', () => {
     await mock.connected;
 
     await registrationPage.register('rememberedpilot', 'remembered@example.com', 'password123', 'en', true);
-    mock.push('register-response', REGISTER_RESPONSE);
-    mock.push('login-response', LOGIN_RESPONSE);
-    await expect(page).toHaveURL(/left:character-list/, { timeout: 10_000 });
-
-    await loginPage.goto();
+    await expect(page).toHaveURL(/left:login/, { timeout: 10_000 });
     await expect(loginPage.playerNameInput).toHaveValue('rememberedpilot');
   });
 });

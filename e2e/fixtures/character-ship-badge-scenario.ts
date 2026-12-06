@@ -1,4 +1,5 @@
-import { TEST_PLAYER } from '../helpers/auth-helper';
+import { characterListResponse } from './character-list-scenario';
+import { gameJoinResponse } from './shared-session-bootstrap';
 import { SocketIOMock } from './socket-mock';
 
 export const CHARACTER_SHIP_BADGE_MISSION_ID = 'first-target';
@@ -38,9 +39,7 @@ export const SECONDARY_SHIP = {
   },
 };
 
-export function characterListResponse(characters: object[]) {
-  return { success: true, message: '', playerName: TEST_PLAYER, characters };
-}
+export { characterListResponse };
 
 export function shipListByOwnerResponse(ships: object[]) {
   return {
@@ -62,7 +61,7 @@ export function registerCharacterShipBadgeSessionHandlers(mock: SocketIOMock, sh
     event: 'character-list-response',
     data: characterListResponse([CHARACTER_WITH_MISSION]),
   }));
-  mock.on('game-join-request', () => null);
+  mock.on('game-join-request', gameJoinResponse);
   mock.on('ship-list-by-owner-request', () => ({
     event: 'ship-list-by-owner-response',
     data: shipListByOwnerResponse(ships),

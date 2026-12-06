@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Color, Mesh, PerspectiveCamera, Scene } from 'three';
+import { characterListResponse as buildCharacterListResponse } from '../fixtures/character-list-scenario';
+import { gameJoinResponse } from '../fixtures/shared-session-bootstrap';
 import { SocketIOMock } from '../fixtures/socket-mock';
 import {
   ACTIVE_SHIP,
@@ -63,11 +65,8 @@ test.describe('Viewer — Solar System List', () => {
 
     mock.on('character-list-request', () => ({
       event: 'character-list-response',
-      data: {
-        success: true,
-        message: '',
-        playerName: TEST_PLAYER,
-        characters: [
+      data: buildCharacterListResponse(
+        [
           {
             id: 'char-viewer-1',
             characterName: 'Scout',
@@ -80,13 +79,15 @@ test.describe('Viewer — Solar System List', () => {
             ],
           },
         ],
-      },
+        TEST_PLAYER,
+        '',
+      ),
     }));
 
     await loginViaUI(page, mock);
 
     // Must join a game before viewer menu is enabled
-    mock.on('game-join-request', () => null);
+    mock.on('game-join-request', gameJoinResponse);
     mock.on('ship-list-by-owner-request', () => ({
       event: 'ship-list-by-owner-response',
       data: {
@@ -460,11 +461,8 @@ test.describe('Viewer — Solar System List', () => {
 
     mock.on('character-list-request', () => ({
       event: 'character-list-response',
-      data: {
-        success: true,
-        message: '',
-        playerName: TEST_PLAYER,
-        characters: [
+      data: buildCharacterListResponse(
+        [
           {
             id: 'char-viewer-1',
             characterName: 'Scout',
@@ -477,13 +475,15 @@ test.describe('Viewer — Solar System List', () => {
             ],
           },
         ],
-      },
+        TEST_PLAYER,
+        '',
+      ),
     }));
 
     await loginViaUI(page, mock);
 
     // Must join a game before viewer menu is enabled
-    mock.on('game-join-request', () => null);
+    mock.on('game-join-request', gameJoinResponse);
     mock.on('ship-list-by-owner-request', () => ({
       event: 'ship-list-by-owner-response',
       data: {
@@ -556,11 +556,8 @@ test.describe('Viewer — Solar System List', () => {
     // Register character-list handler
     mock.on('character-list-request', () => ({
       event: 'character-list-response',
-      data: {
-        success: true,
-        message: '',
-        playerName: TEST_PLAYER,
-        characters: [
+      data: buildCharacterListResponse(
+        [
           {
             id: 'char-viewer-1',
             characterName: 'Scout',
@@ -574,7 +571,9 @@ test.describe('Viewer — Solar System List', () => {
             preferredLocale: 'it',
           },
         ],
-      },
+        TEST_PLAYER,
+        '',
+      ),
     }));
 
     // Login with Italian locale by navigating to login with locale param
@@ -602,7 +601,7 @@ test.describe('Viewer — Solar System List', () => {
     await expect(page).toHaveURL(/left:character-list/, { timeout: 10_000 });
 
     // Must join a game before viewer menu is enabled
-    mock.on('game-join-request', () => null);
+    mock.on('game-join-request', gameJoinResponse);
     mock.on('ship-list-by-owner-request', () => ({
       event: 'ship-list-by-owner-response',
       data: {

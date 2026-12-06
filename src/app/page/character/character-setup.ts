@@ -65,7 +65,7 @@ const DEFAULT_BUST_DESCRIPTOR: BustDescriptorInput = {
   imports: [ReactiveFormsModule, GuardedLeftMenu],
 })
 /**
- * Character creation/edit page with starter-ship bootstrap for new characters.
+ * Character creation/edit page with correlated saves and bust persistence.
  */
 export default class CharacterSetupPage implements OnDestroy {
   protected readonly t = locale;

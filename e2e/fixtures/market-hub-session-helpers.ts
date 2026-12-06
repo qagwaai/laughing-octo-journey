@@ -1,27 +1,23 @@
 import { TEST_PLAYER } from '../helpers/auth-helper';
+import { characterListResponse } from './character-list-scenario';
+import { gameJoinResponse } from './shared-session-bootstrap';
 import type { SocketIOMock } from './socket-mock';
 
 type RegisterMarketSessionOptions = {
   character: { id: string; [key: string]: unknown };
   ships: any[];
   playerName?: string;
-  joinEvent?: string;
 };
 
 export function registerMarketCharacterList(mock: SocketIOMock, character: object, playerName = TEST_PLAYER): void {
   mock.on('character-list-request', () => ({
     event: 'character-list-response',
-    data: {
-      success: true,
-      message: '',
-      playerName,
-      characters: [character],
-    },
+    data: characterListResponse([character], playerName),
   }));
 }
 
-export function registerMarketGameJoin(mock: SocketIOMock, joinEvent = 'game-join'): void {
-  mock.on(joinEvent, () => null);
+export function registerMarketGameJoin(mock: SocketIOMock): void {
+  mock.on('game-join-request', gameJoinResponse);
 }
 
 export function registerMarketShipListByOwner(
@@ -43,9 +39,9 @@ export function registerMarketShipListByOwner(
 }
 
 export function registerMarketSharedSession(mock: SocketIOMock, options: RegisterMarketSessionOptions): void {
-  const { character, ships, playerName = TEST_PLAYER, joinEvent = 'game-join' } = options;
+  const { character, ships, playerName = TEST_PLAYER } = options;
 
   registerMarketCharacterList(mock, character, playerName);
-  registerMarketGameJoin(mock, joinEvent);
+  registerMarketGameJoin(mock);
   registerMarketShipListByOwner(mock, character.id, ships, playerName);
 }

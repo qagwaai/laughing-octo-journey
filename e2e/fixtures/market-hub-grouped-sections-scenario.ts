@@ -2,6 +2,8 @@ import { expect } from '@playwright/test';
 import { TEST_PLAYER } from '../helpers/auth-helper';
 import { GameShellPage } from '../page-objects/game-shell.page';
 import { MarketHubPage } from '../page-objects/market-hub.page';
+import { characterListResponse as buildCharacterListResponse } from './character-list-scenario';
+import { gameJoinResponse } from './shared-session-bootstrap';
 import { SocketIOMock } from './socket-mock';
 
 const CHARACTER = {
@@ -90,15 +92,10 @@ export type MarketByLocationRequest = { distanceAu: number };
 export function registerSessionHandlers(mock: SocketIOMock): void {
   mock.on('character-list-request', () => ({
     event: 'character-list-response',
-    data: {
-      success: true,
-      message: '',
-      playerName: TEST_PLAYER,
-      characters: [CHARACTER],
-    },
+    data: buildCharacterListResponse([CHARACTER], TEST_PLAYER, ''),
   }));
 
-  mock.on('game-join', () => null);
+  mock.on('game-join-request', gameJoinResponse);
 
   mock.on('ship-list-by-owner-request', () => ({
     event: 'ship-list-by-owner-response',

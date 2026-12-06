@@ -108,6 +108,22 @@ upgrade the Angular framework to 22 while Angular Three excludes that version.
 Lockfile regeneration currently requires resolving the pre-existing Soba/Troika
 peer mismatch; CI must still use ordinary pinned `npm ci`, without peer bypasses.
 
+## Socket fixture contract alignment
+
+When consuming a Forge OpenAPI change, update E2E fixture builders and workflow
+expectations alongside runtime models and validators. A green unit suite does not
+validate browser fixture payloads. Use the shared character-list builder for the
+required credits, ledger, and mission snapshot; explicitly supplied malformed data
+must remain malformed so rejection tests still exercise production validation.
+Game-join mocks must acknowledge `game-join-request` and echo its correlation,
+identity, player, and character context. Registration creates an account and then
+returns to an explicit login; it does not establish an authenticated session.
+After browser refresh, require explicit login and rejoin before checking that the
+selected ship was rehydrated; persisted tokens alone do not authenticate the user.
+Manually delivered request responses must carry the captured request correlation.
+Scene fixtures must supply authoritative celestial bodies rather than expecting
+client-generated contacts. Samples and launch requests retain those backend IDs.
+
 ## E2E CI seed fixture
 
 The GitHub Actions Playwright workflow checks out Forge, starts it with MongoDB,

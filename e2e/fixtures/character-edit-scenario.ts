@@ -1,8 +1,8 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
-import { TEST_PLAYER } from '../helpers/auth-helper';
 import { CharacterListPage } from '../page-objects/character-list.page';
 import { CharacterSetupPage } from '../page-objects/character-setup.page';
+import { characterListResponse } from './character-list-scenario';
 import { ensureCharacterListReady } from './shared-session-bootstrap';
 import { SocketIOMock } from './socket-mock';
 
@@ -16,14 +16,7 @@ export type CharacterEditSession = {
   characterSetupPage: CharacterSetupPage;
 };
 
-export function characterListResponse(characters: object[]) {
-  return {
-    success: true,
-    message: '',
-    playerName: TEST_PLAYER,
-    characters,
-  };
-}
+export { characterListResponse };
 
 export function registerCharacterEditHandlers(mock: SocketIOMock): void {
   mock.on('character-list-request', () => ({

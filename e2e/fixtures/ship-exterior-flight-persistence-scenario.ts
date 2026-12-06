@@ -1,5 +1,7 @@
 import { TEST_PLAYER } from '../helpers/auth-helper';
+import { characterListResponse as buildCharacterListResponse } from './character-list-scenario';
 import { missionUpsertCorrelationEcho } from './mission-session-helpers';
+import { gameJoinResponse } from './shared-session-bootstrap';
 import { SocketIOMock } from './socket-mock';
 
 const FIRST_TARGET_MISSION_ID = 'first-target';
@@ -36,11 +38,8 @@ export function configureNavigateAwayPersistenceMock(
   let shipUpsertCount = 0;
   mock.on('character-list-request', () => ({
     event: 'character-list-response',
-    data: {
-      success: true,
-      message: '',
-      playerName: TEST_PLAYER,
-      characters: [
+    data: buildCharacterListResponse(
+      [
         {
           id: SHIP_EXTERIOR_FLIGHT_PERSISTENCE_CHARACTER_ID,
           characterName: 'Flight Pilot',
@@ -48,10 +47,12 @@ export function configureNavigateAwayPersistenceMock(
           missions: [{ missionId: FIRST_TARGET_MISSION_ID, status: 'active' }],
         },
       ],
-    },
+      TEST_PLAYER,
+      '',
+    ),
   }));
 
-  mock.on('game-join-request', () => null);
+  mock.on('game-join-request', gameJoinResponse);
 
   mock.on('list-missions-request', () => ({
     event: 'list-missions-response',

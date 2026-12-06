@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { characterListResponse as buildCharacterListResponse } from '../fixtures/character-list-scenario';
+import { firstTargetCelestialBodies } from '../fixtures/first-target-full-mission-flow-scenario';
+import { gameJoinResponse } from '../fixtures/shared-session-bootstrap';
 import { SocketIOMock } from '../fixtures/socket-mock';
 import { CharacterListPage } from '../page-objects/character-list.page';
 import { CharacterSetupPage } from '../page-objects/character-setup.page';
+import { LoginPage } from '../page-objects/login.page';
 import { RegistrationPage } from '../page-objects/registration.page';
 
 const PLAYER_NAME = 'coldbootpilot';
@@ -37,6 +41,7 @@ test.describe('Cold boot asteroid parity', () => {
   }) => {
     const mock = new SocketIOMock(page);
     const registrationPage = new RegistrationPage(page);
+    const loginPage = new LoginPage(page);
     const characterListPage = new CharacterListPage(page);
     const characterSetupPage = new CharacterSetupPage(page);
     let createdCharacter = false;
@@ -45,7 +50,7 @@ test.describe('Cold boot asteroid parity', () => {
 
     mock.on('register', () => ({
       event: 'register-response',
-      data: { success: true, message: 'Registration successful!' },
+      data: { success: true, message: 'Registration successful!', playerId: 'player-coldboot-01' },
     }));
 
     mock.on('login', () => ({
@@ -60,21 +65,20 @@ test.describe('Cold boot asteroid parity', () => {
 
     mock.on('character-list-request', () => ({
       event: 'character-list-response',
-      data: {
-        success: true,
-        message: '',
-        playerName: PLAYER_NAME,
-        characters: createdCharacter
+      data: buildCharacterListResponse(
+        createdCharacter
           ? [
               {
                 id: CHARACTER_ID,
                 characterName: CHARACTER_NAME,
                 level: 1,
-                missions: [{ missionId: 'first-target', status: 'not-started' }],
+                missions: [{ missionId: 'first-target', status: 'available' }],
               },
             ]
           : [],
-      },
+        PLAYER_NAME,
+        '',
+      ),
     }));
 
     mock.on('character-add-request', () => {
@@ -91,7 +95,7 @@ test.describe('Cold boot asteroid parity', () => {
       };
     });
 
-    mock.on('game-join-request', () => null);
+    mock.on('game-join-request', gameJoinResponse);
 
     mock.on('list-missions-request', () => ({
       event: 'list-missions-response',
@@ -145,7 +149,7 @@ test.describe('Cold boot asteroid parity', () => {
         solarSystemId: 'sol',
         positionKm: { x: 1_000_000, y: 0, z: 0 },
         distanceKm: 900_000,
-        celestialBodies: [],
+        celestialBodies: firstTargetCelestialBodies(CHARACTER_ID),
       },
     }));
 
@@ -202,7 +206,10 @@ test.describe('Cold boot asteroid parity', () => {
 
     await test.step('Register as a new player and create a new character', async () => {
       await registrationPage.goto();
+      await mock.connected;
       await registrationPage.register(PLAYER_NAME, 'coldboot@example.com', 'password123');
+      await expect(page).toHaveURL(/left:login/, { timeout: 20_000 });
+      await loginPage.login(PLAYER_NAME, 'password123');
       await expect(page).toHaveURL(/left:character-list/, { timeout: 20_000 });
 
       await characterListPage.clickSetup();

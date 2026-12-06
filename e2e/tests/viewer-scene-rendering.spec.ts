@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Object3D } from 'three';
 import type { ExternalObjectDescriptor } from '../../src/app/model/external-object-descriptor';
+import type { ViewerBody } from '../../src/app/model/solar-system-get';
 import {
   resolveDescriptorRenderProfile,
   resolveGateApproachMetadata,
@@ -11,6 +13,8 @@ import {
   SW13_M4_BALANCED_PERFORMANCE_BUDGET,
   validateSw13M4DescriptorEnvelope,
 } from '../../src/app/scene/viewer/viewer-performance-guardrails';
+import { characterListResponse as buildCharacterListResponse } from '../fixtures/character-list-scenario';
+import { gameJoinResponse } from '../fixtures/shared-session-bootstrap';
 import { SocketIOMock } from '../fixtures/socket-mock';
 import {
   ACTIVE_SHIP,
@@ -22,8 +26,6 @@ import {
 import { TEST_PLAYER, TEST_SESSION_KEY } from '../helpers/auth-helper';
 import { GameShellPage } from '../page-objects/game-shell.page';
 import { ViewerPage } from '../page-objects/viewer.page';
-import type { Object3D } from 'three';
-import type { ViewerBody } from '../../src/app/model/solar-system-get';
 
 const M2_DESCRIPTOR_FIXTURE_PATH = join(
   process.cwd(),
@@ -782,11 +784,8 @@ test.describe('Viewer — Scene Rendering', () => {
     // Register character-list handler
     mock.on('character-list-request', () => ({
       event: 'character-list-response',
-      data: {
-        success: true,
-        message: '',
-        playerName: TEST_PLAYER,
-        characters: [
+      data: buildCharacterListResponse(
+        [
           {
             id: 'char-viewer-1',
             characterName: 'Scout',
@@ -800,7 +799,9 @@ test.describe('Viewer — Scene Rendering', () => {
             preferredLocale: 'it',
           },
         ],
-      },
+        TEST_PLAYER,
+        '',
+      ),
     }));
 
     // Login with Italian locale
@@ -828,7 +829,7 @@ test.describe('Viewer — Scene Rendering', () => {
     await expect(page).toHaveURL(/left:character-list/, { timeout: 10_000 });
 
     // Must join a game before viewer menu is enabled
-    mock.on('game-join-request', () => null);
+    mock.on('game-join-request', gameJoinResponse);
     mock.on('ship-list-by-owner-request', () => ({
       event: 'ship-list-by-owner-response',
       data: {

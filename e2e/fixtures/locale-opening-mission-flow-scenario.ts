@@ -2,9 +2,11 @@ import type { Page } from '@playwright/test';
 import { openLoginAndWaitForSocket, TEST_PLAYER } from '../helpers/auth-helper';
 import { GameShellPage } from '../page-objects/game-shell.page';
 import { LoginPage } from '../page-objects/login.page';
+import { characterListResponse as buildCharacterListResponse } from './character-list-scenario';
 import {
   missionUpsertCorrelationEcho,
   registerMissionCharacterList,
+  registerMissionGameJoin,
   registerMissionList,
   registerMissionShipListByOwner,
 } from './mission-session-helpers';
@@ -18,7 +20,7 @@ export async function setupLocaleOpeningMissionFlowTest(
   options: {
     characterId: string;
     characterName: string;
-    missionStatus: 'not-started' | 'active';
+    missionStatus: 'available' | 'active';
     includeMissionAndShipHandlers?: boolean;
   },
 ): Promise<{
@@ -37,6 +39,7 @@ export async function setupLocaleOpeningMissionFlowTest(
       missions: [{ missionId: FIRST_TARGET_MISSION_ID, status: options.missionStatus }],
     },
   ]);
+  registerMissionGameJoin(mock);
 
   if (options.includeMissionAndShipHandlers) {
     registerMissionList(mock, {
@@ -104,11 +107,8 @@ export function characterListResponse(
   characterName: string,
   missions: Array<{ missionId: string; status: string }>,
 ) {
-  return {
-    success: true,
-    message: '',
-    playerName: TEST_PLAYER,
-    characters: [
+  return buildCharacterListResponse(
+    [
       {
         id: characterId,
         characterName,
@@ -116,7 +116,9 @@ export function characterListResponse(
         missions,
       },
     ],
-  };
+    TEST_PLAYER,
+    '',
+  );
 }
 
 export function missionListResponse(characterId: string) {

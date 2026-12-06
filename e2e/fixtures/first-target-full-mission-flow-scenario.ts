@@ -1,17 +1,56 @@
 import type { Page } from '@playwright/test';
+import type { CelestialBodyListItem } from '../../src/app/model/celestial-body-list';
 import { loginViaUI, TEST_PLAYER } from '../helpers/auth-helper';
 import { GameShellPage } from '../page-objects/game-shell.page';
+import { characterListResponse as buildCharacterListResponse } from './character-list-scenario';
 import { missionUpsertCorrelationEcho } from './mission-session-helpers';
+import { gameJoinResponse } from './shared-session-bootstrap';
 import { SocketIOMock } from './socket-mock';
 
 export const FIRST_TARGET_MISSION_ID = 'first-target';
 export const TEST_CHARACTER_ID = 'char-first-target';
 
+export function firstTargetCelestialBodies(characterId: string): CelestialBodyListItem[] {
+  return Array.from({ length: 5 }, (_, index) => {
+    const id = `cb-${characterId}-first-target-${index + 1}`;
+    return {
+      id,
+      catalogId: `sol-${id}`,
+      sourceScanId: id,
+      createdByCharacterId: characterId,
+      bodyType: 'asteroid',
+      surfaceArchetype: 'asteroid',
+      displayName: `Asteroid ${index + 1}`,
+      missionId: FIRST_TARGET_MISSION_ID,
+      missionInstanceId: `mission-${characterId}-first-target`,
+      createdAt: '2024-05-06T12:53:20.000Z',
+      updatedAt: '2024-05-06T12:53:20.000Z',
+      state: 'unscanned',
+      destroyedAt: null,
+      destroyedReason: null,
+      debrisSeed: null,
+      debris: [],
+      spatial: {
+        solarSystemId: 'sol',
+        frame: 'barycentric',
+        positionKm: { x: 1_000_014 + index * 2, y: 3 + index, z: -8 + index },
+        epochMs: 1715000000000,
+      },
+      motion: {
+        velocityKmPerSec: { x: 0, y: 0, z: 0 },
+        angularVelocityRadPerSec: { x: 0, y: 0, z: 0 },
+      },
+      physical: { estimatedMassKg: 1.2e9, estimatedDiameterM: 140 },
+      composition: { material: 'Iron', rarity: 'Common', textureColor: '#8f99a7' },
+      observability: { visibility: 'visible', scanState: 'unscanned' },
+    };
+  });
+}
+
 /**
  * Celestial body upsert captured from the socket mock.
  *
- * `requestIdentity.operation` distinguishes scan-completion upserts from the bulk
- * upserts emitted when asteroids are first seeded as unscanned.
+ * `requestIdentity.operation` identifies scan-completion writes to backend bodies.
  */
 export interface CapturedCelestialBodyUpsert {
   celestialBody?: { id?: string; sourceScanId?: string };
@@ -55,6 +94,8 @@ export function configureFirstTargetFlowMock(
   launchItemRequests: Array<{ targetCelestialBodyId?: string }>,
   options?: { includeIronInShipInventory?: boolean },
 ): void {
+  const celestialBodies = firstTargetCelestialBodies(TEST_CHARACTER_ID);
+  const destroyedBodyIds = new Set<string>();
   const pickMissionStatus = (value: unknown): string | undefined => {
     if (!value || typeof value !== 'object') {
       return undefined;
@@ -73,7 +114,7 @@ export function configureFirstTargetFlowMock(
       const statusCandidate = node.status;
       if (typeof statusCandidate === 'string') {
         const normalized = statusCandidate.trim().toLowerCase();
-        if (normalized === 'active' || normalized === 'completed' || normalized === 'not-started') {
+        if (normalized === 'active' || normalized === 'completed' || normalized === 'available') {
           return normalized;
         }
       }
@@ -133,11 +174,8 @@ export function configureFirstTargetFlowMock(
 
   mock.on('character-list-request', () => ({
     event: 'character-list-response',
-    data: {
-      success: true,
-      message: '',
-      playerName: TEST_PLAYER,
-      characters: [
+    data: buildCharacterListResponse(
+      [
         {
           id: TEST_CHARACTER_ID,
           characterName: 'Scout Alpha',
@@ -145,10 +183,12 @@ export function configureFirstTargetFlowMock(
           missions: [{ missionId: FIRST_TARGET_MISSION_ID, status: 'active' }],
         },
       ],
-    },
+      TEST_PLAYER,
+      '',
+    ),
   }));
 
-  mock.on('game-join-request', () => null);
+  mock.on('game-join-request', gameJoinResponse);
 
   mock.on('list-missions-request', () => ({
     event: 'list-missions-response',
@@ -231,7 +271,7 @@ export function configureFirstTargetFlowMock(
       solarSystemId: 'sol',
       positionKm: { x: 1_000_000, y: 0, z: 0 },
       distanceKm: 900_000,
-      celestialBodies: [],
+      celestialBodies: celestialBodies.filter((body) => !destroyedBodyIds.has(body.id)),
     },
   }));
 
@@ -286,6 +326,9 @@ export function configureFirstTargetFlowMock(
       itemId?: string;
       itemType?: string;
     };
+    if (payload.targetCelestialBodyId) {
+      destroyedBodyIds.add(payload.targetCelestialBodyId);
+    }
     return {
       event: 'launch-item-response',
       data: {

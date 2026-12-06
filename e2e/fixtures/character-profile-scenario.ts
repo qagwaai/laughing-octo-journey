@@ -1,4 +1,6 @@
 import { TEST_PLAYER } from '../helpers/auth-helper';
+import { characterListResponse } from './character-list-scenario';
+import { gameJoinResponse } from './shared-session-bootstrap';
 import { SocketIOMock } from './socket-mock';
 
 export const FIRST_TARGET_MISSION_ID = 'first-target';
@@ -40,14 +42,7 @@ export const PROFILE_DESCRIPTOR = {
   tattoo: 'none',
 };
 
-export function characterListResponse(characters: object[]) {
-  return {
-    success: true,
-    message: '',
-    playerName: TEST_PLAYER,
-    characters,
-  };
-}
+export { characterListResponse };
 
 export function shipListByOwnerResponse() {
   return {
@@ -81,7 +76,7 @@ export function registerCharacterProfileSessionHandlers(mock: SocketIOMock): voi
     event: 'character-list-response',
     data: characterListResponse([PROFILE_CHARACTER]),
   }));
-  mock.on('game-join-request', () => null);
+  mock.on('game-join-request', gameJoinResponse);
   mock.on('ship-list-by-owner-request', () => ({
     event: 'ship-list-by-owner-response',
     data: shipListByOwnerResponse(),

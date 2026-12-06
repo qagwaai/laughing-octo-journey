@@ -3,6 +3,28 @@ import { loginViaUI } from '../helpers/auth-helper';
 import type { GameShellPage } from '../page-objects/game-shell.page';
 import type { SocketIOMock } from './socket-mock';
 
+export function gameJoinResponse(request: unknown) {
+  if (
+    !request ||
+    typeof request !== 'object' ||
+    !('playerName' in request) ||
+    typeof request.playerName !== 'string' ||
+    !('characterId' in request) ||
+    typeof request.characterId !== 'string'
+  ) {
+    throw new Error('Game-join fixture requires playerName and characterId.');
+  }
+  return {
+    event: 'game-join-response',
+    data: {
+      success: true,
+      message: 'Character joined game successfully',
+      playerName: request.playerName,
+      characterId: request.characterId,
+    },
+  };
+}
+
 interface SharedSessionBootstrapOptions {
   page: Page;
   mock: SocketIOMock;
@@ -51,9 +73,7 @@ export async function ensureCharacterListReady(options: CharacterListReadinessOp
   await page.goto(characterListUrl);
 
   for (let recoveryAttempt = 0; recoveryAttempt < 3; recoveryAttempt += 1) {
-    await expect
-      .poll(() => resolveCharacterListReadinessState(page), { timeout: 15_000 })
-      .not.toBe('pending');
+    await expect.poll(() => resolveCharacterListReadinessState(page), { timeout: 15_000 }).not.toBe('pending');
     const readinessState = await resolveCharacterListReadinessState(page);
 
     if (readinessState === 'login') {
@@ -79,7 +99,13 @@ export async function ensureCharacterListReady(options: CharacterListReadinessOp
 }
 
 export async function bootstrapSharedGameMainSession(options: SharedSessionBootstrapOptions): Promise<void> {
-  const { page, mock, gameShell, registerSessionHandlers = () => {}, joinButtonText = 'Join Game in Progress' } = options;
+  const {
+    page,
+    mock,
+    gameShell,
+    registerSessionHandlers = () => {},
+    joinButtonText = 'Join Game in Progress',
+  } = options;
 
   registerSessionHandlers(mock);
   await ensureCharacterListReady({ page, mock, registerSessionHandlers });

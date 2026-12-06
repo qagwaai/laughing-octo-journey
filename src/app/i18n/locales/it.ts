@@ -185,8 +185,8 @@ export const it: DeepPartial<EnLocale> = {
       localeLabel: 'Lingua',
       rememberHandleLabel: 'Ricorda il mio handle su questo dispositivo',
       rememberHandleHint: 'Memorizzato localmente su questo dispositivo. Puoi modificarlo nella schermata di accesso.',
-      submitLabel: 'Crea account e accedi',
-      submittingLabel: 'Creazione account e accesso in corso...',
+      submitLabel: 'Crea account',
+      submittingLabel: 'Creazione account in corso...',
       loginLink: 'Hai gia un account? Accedi qui.',
       messages: {
         requiredFields: 'Nome giocatore, email e password sono obbligatori.',

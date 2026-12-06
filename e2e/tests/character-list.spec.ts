@@ -6,6 +6,7 @@ import {
   SAMPLE_BUST_DESCRIPTOR,
   setupCharacterListTest,
 } from '../fixtures/character-list-scenario';
+import { withRequestCorrelation } from '../fixtures/socket-mock';
 import { TEST_PLAYER } from '../helpers/auth-helper';
 
 // ── Shared test data ───────────────────────────────────────────────────────────
@@ -120,7 +121,8 @@ test.describe('Character List — loading characters', () => {
       event: 'character-list-response',
       data: {
         success: false,
-        message: 'Session expired. Please log in again.',
+        message: 'Character data is temporarily unavailable.',
+        reason: 'incomplete_roster',
         playerName: TEST_PLAYER,
         characters: [],
       },
@@ -129,7 +131,7 @@ test.describe('Character List — loading characters', () => {
     await characterListPage.clickLoad();
 
     await expect(characterListPage.errorMessage).toBeVisible();
-    await expect(characterListPage.errorMessage).toContainText('Session expired');
+    await expect(characterListPage.errorMessage).toContainText('temporarily unavailable');
   });
 
   test('load button is disabled while loading', async ({ page }) => {
@@ -138,7 +140,11 @@ test.describe('Character List — loading characters', () => {
     });
 
     // Hold the response until after disabled-state assertions.
-    mock.on('character-list-request', () => null);
+    let pendingRequest: unknown;
+    mock.on('character-list-request', (request) => {
+      pendingRequest = request;
+      return null;
+    });
 
     await characterListPage.clickLoad();
 
@@ -147,7 +153,8 @@ test.describe('Character List — loading characters', () => {
     await expect(characterListPage.loadButton).toBeDisabled();
 
     // Release the request and verify button recovers
-    mock.push('character-list-response', emptyCharacterListResponse());
+    await expect.poll(() => pendingRequest).toBeTruthy();
+    mock.push('character-list-response', withRequestCorrelation(emptyCharacterListResponse(), pendingRequest));
     await expect(characterListPage.loadButton).toHaveText('Load Characters');
     await expect(characterListPage.loadButton).toBeEnabled();
   });
@@ -160,13 +167,21 @@ test.describe('Character List — loading characters', () => {
     await characterListPage.expectCharacterCount(2);
 
     // Hold the next request so the replacement payload is delivered deterministically.
-    mock.on('character-list-request', () => null);
+    let pendingRequest: unknown;
+    mock.on('character-list-request', (request) => {
+      pendingRequest = request;
+      return null;
+    });
 
     await characterListPage.clickLoad();
 
+    await expect.poll(() => pendingRequest).toBeTruthy();
     mock.push(
       'character-list-response',
-      characterListResponse([{ id: 'char-99', characterName: 'New Recruit', level: 1 }]),
+      withRequestCorrelation(
+        characterListResponse([{ id: 'char-99', characterName: 'New Recruit', level: 1 }]),
+        pendingRequest,
+      ),
     );
 
     await characterListPage.expectCharacterCount(1);
@@ -202,20 +217,22 @@ test.describe('Character List — join game label', () => {
     await expect(characterListPage.joinButton(0)).toHaveText('Join Game in Progress');
   });
 
-  test('shows "Join Game in Progress" for characters with a failed first-target mission', async ({ page }) => {
+  test('rejects a roster with an unsupported failed mission status', async ({ page }) => {
     const { characterListPage } = await setupCharacterListTest(page, {
       autoLoadResponse: [characterWithFailedMission],
     });
 
-    await expect(characterListPage.joinButton(0)).toHaveText('Join Game in Progress');
+    await expect(characterListPage.errorMessage).toContainText('invalid character selection data');
+    await characterListPage.expectCharacterCount(0);
   });
 
-  test('shows "Join Game in Progress" for characters with an abandoned first-target mission', async ({ page }) => {
+  test('rejects a roster with an unsupported abandoned mission status', async ({ page }) => {
     const { characterListPage } = await setupCharacterListTest(page, {
       autoLoadResponse: [characterWithAbandonedMission],
     });
 
-    await expect(characterListPage.joinButton(0)).toHaveText('Join Game in Progress');
+    await expect(characterListPage.errorMessage).toContainText('invalid character selection data');
+    await characterListPage.expectCharacterCount(0);
   });
 });
 

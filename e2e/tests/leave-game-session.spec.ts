@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { OPENING_STAGE_TIMINGS_MS } from '../../src/app/model/opening-sequence';
+import { characterListResponse as buildCharacterListResponse } from '../fixtures/character-list-scenario';
 import {
   configureLeaveGameSessionMock,
   LEAVE_GAME_CHARACTER_ID,
@@ -7,6 +9,7 @@ import {
 import { SocketIOMock } from '../fixtures/socket-mock';
 import { loginViaUI, TEST_PLAYER } from '../helpers/auth-helper';
 import { CharacterListPage } from '../page-objects/character-list.page';
+import { GameShellPage } from '../page-objects/game-shell.page';
 
 /**
  * Regression guard for the "Leave this game session" navigation flow.
@@ -39,18 +42,23 @@ test.describe('Leave game session — navigation regression', () => {
   }) => {
     const mock = new SocketIOMock(page);
     const characterListPage = new CharacterListPage(page);
+    const gameShell = new GameShellPage(page);
 
+    await page.clock.install();
     await mock.setup();
-    configureLeaveGameSessionMock(mock);
+    configureLeaveGameSessionMock(mock, 'available');
 
     // Log in first so the Angular app has an in-memory session
     await loginViaUI(page, mock);
 
-    // Navigate to the exact URL that was the reported regression scenario,
-    // using domcontentloaded to avoid hanging on socket connections
-    await page.goto('http://localhost:4200/ship-exterior-view(left:logout//right:opening-cold-boot-scan)', {
-      waitUntil: 'domcontentloaded',
-    });
+    await gameShell.joinGame();
+    await expect(page).toHaveURL(/left:opening-cold-boot/);
+    await page.clock.fastForward(OPENING_STAGE_TIMINGS_MS.aiReveal);
+    await expect(page.locator('.scan-action-button')).toBeEnabled();
+    await page.clock.resume();
+    await page.locator('.scan-action-button').click();
+    await expect(page).toHaveURL(/ship-exterior-view\(left:game-main\/\/right:opening-cold-boot-scan\)/);
+    await gameShell.openNav('Logout');
 
     // Wait for Angular to process the route and render the logout page in the left pane
     await expect(page.locator('button.character-list-link')).toBeVisible({ timeout: 15_000 });
@@ -58,11 +66,8 @@ test.describe('Leave game session — navigation regression', () => {
     // Register a fresh handler for the character-list request that will follow navigation
     mock.on('character-list-request', () => ({
       event: 'character-list-response',
-      data: {
-        success: true,
-        message: '',
-        playerName: TEST_PLAYER,
-        characters: [
+      data: buildCharacterListResponse(
+        [
           {
             id: LEAVE_GAME_CHARACTER_ID,
             characterName: 'Navigator Yael',
@@ -70,7 +75,9 @@ test.describe('Leave game session — navigation regression', () => {
             missions: [],
           },
         ],
-      },
+        TEST_PLAYER,
+        '',
+      ),
     }));
 
     await page.locator('button.character-list-link').click();

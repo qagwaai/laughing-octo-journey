@@ -7,7 +7,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function withRequestCorrelation(responseData: unknown, requestData: unknown): unknown {
+export function withRequestCorrelation(responseData: unknown, requestData: unknown): unknown {
   if (!isObject(responseData) || !isObject(requestData)) {
     return responseData;
   }

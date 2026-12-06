@@ -1,16 +1,8 @@
 import { TEST_PLAYER, loginViaUI } from '../helpers/auth-helper';
 import { CharacterListPage } from '../page-objects/character-list.page';
 import { CharacterSetupPage } from '../page-objects/character-setup.page';
+import { characterListResponse } from './character-list-scenario';
 import { SocketIOMock } from './socket-mock';
-
-function characterListResponse(characters: object[]) {
-  return {
-    success: true,
-    message: '',
-    playerName: TEST_PLAYER,
-    characters,
-  };
-}
 
 export { characterListResponse };
 

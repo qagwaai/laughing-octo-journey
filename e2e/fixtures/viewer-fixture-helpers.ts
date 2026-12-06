@@ -1,4 +1,6 @@
 import { TEST_PLAYER } from '../helpers/auth-helper';
+import { characterListResponse } from './character-list-scenario';
+import { gameJoinResponse } from './shared-session-bootstrap';
 import type { SocketIOMock } from './socket-mock';
 
 type CharacterListOptions = {
@@ -24,17 +26,12 @@ export function registerViewerCharacterList(mock: SocketIOMock, options: Charact
   const { characters, playerName = TEST_PLAYER, message = '' } = options;
   mock.on('character-list-request', () => ({
     event: 'character-list-response',
-    data: {
-      success: true,
-      message,
-      playerName,
-      characters,
-    },
+    data: characterListResponse(characters, playerName, message),
   }));
 }
 
 export function registerViewerGameJoin(mock: SocketIOMock) {
-  mock.on('game-join-request', () => null);
+  mock.on('game-join-request', gameJoinResponse);
 }
 
 export function registerViewerShipListByOwner(mock: SocketIOMock, options: ShipListOptions) {

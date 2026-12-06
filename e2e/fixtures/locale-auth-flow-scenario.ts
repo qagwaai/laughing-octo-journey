@@ -1,24 +1,24 @@
 import type { Page } from '@playwright/test';
-export { openLoginAndWaitForSocket } from '../helpers/auth-helper';
+import { characterListResponse as buildCharacterListResponse } from './character-list-scenario';
 import { SocketIOMock } from './socket-mock';
+export { openLoginAndWaitForSocket } from '../helpers/auth-helper';
 
 export const TEST_PLAYER = 'localeplayer';
 
 export const TEST_PASSWORD = 'testpassword123';
 
 export function characterListResponse() {
-  return {
-    success: true,
-    message: '',
-    playerName: TEST_PLAYER,
-    characters: [
+  return buildCharacterListResponse(
+    [
       {
         id: 'char-1',
         characterName: 'Nova',
         level: 4,
       },
     ],
-  };
+    TEST_PLAYER,
+    '',
+  );
 }
 
 export async function setupLoginSuccessMock(page: Page) {

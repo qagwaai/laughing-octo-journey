@@ -7,7 +7,7 @@ test.describe('Locale opening and mission flow', () => {
     const { gameShell } = await setupLocaleOpeningMissionFlowTest(page, {
       characterId: 'char-it-1',
       characterName: 'Nova',
-      missionStatus: 'not-started',
+      missionStatus: 'available',
     });
 
     await gameShell.joinGame();

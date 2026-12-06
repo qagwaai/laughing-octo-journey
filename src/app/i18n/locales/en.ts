@@ -250,8 +250,8 @@ export const en = {
       passwordPlaceholder: 'Min. 8 characters',
       confirmPasswordLabel: 'Confirm Password',
       confirmPasswordPlaceholder: 'Repeat your password',
-      submitLabel: 'Create Account and Login',
-      submittingLabel: 'Creating account and logging in...',
+      submitLabel: 'Create Account',
+      submittingLabel: 'Creating account...',
       loginLink: 'Already registered? Login here.',
       errors: {
         playerNameRequired: 'Player name is required.',

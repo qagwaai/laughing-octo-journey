@@ -1,13 +1,20 @@
 import { TEST_PLAYER, loginViaUI } from '../helpers/auth-helper';
 import { CharacterListPage } from '../page-objects/character-list.page';
+import { gameJoinResponse } from './shared-session-bootstrap';
 import { SocketEventHandler, SocketIOMock } from './socket-mock';
 
-export function characterListResponse(characters: object[]) {
+export function characterListResponse(characters: object[], playerName = TEST_PLAYER, message = '') {
   return {
     success: true,
-    message: '',
-    playerName: TEST_PLAYER,
-    characters,
+    message,
+    playerName,
+    // Explicit overrides stay intact so rejection tests can still supply malformed snapshots.
+    characters: characters.map((character) => ({
+      credits: 0,
+      creditLedger: [],
+      missions: [],
+      ...character,
+    })),
   };
 }
 
@@ -100,6 +107,8 @@ export async function setupCharacterListTest(
       ships: [CHARACTER_LIST_DEFAULT_SHIP],
     },
   }));
+
+  mock.on('game-join-request', gameJoinResponse);
 
   if (options.onBustReadRequest) {
     mock.on('character-bust-read-request', options.onBustReadRequest);

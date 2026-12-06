@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 import { loginViaUI, TEST_PLAYER } from '../helpers/auth-helper';
 import { GameShellPage } from '../page-objects/game-shell.page';
+import { characterListResponse as buildCharacterListResponse } from './character-list-scenario';
+import { gameJoinResponse } from './shared-session-bootstrap';
 import { SocketIOMock } from './socket-mock';
 
 const PRINT_QUEUE_CHARACTER_ID = 'char-print-e2e';
@@ -11,11 +13,8 @@ export function configurePrintQueueMock(
 ): void {
   mock.on('character-list-request', () => ({
     event: 'character-list-response',
-    data: {
-      success: true,
-      message: '',
-      playerName: TEST_PLAYER,
-      characters: [
+    data: buildCharacterListResponse(
+      [
         {
           id: PRINT_QUEUE_CHARACTER_ID,
           characterName: 'Printer Pilot',
@@ -23,10 +22,12 @@ export function configurePrintQueueMock(
           missions: [{ missionId: 'first-target', status: 'active' }],
         },
       ],
-    },
+      TEST_PLAYER,
+      '',
+    ),
   }));
 
-  mock.on('game-join-request', () => null);
+  mock.on('game-join-request', gameJoinResponse);
 
   mock.on('ship-list-by-owner-request', () => ({
     event: 'ship-list-by-owner-response',
@@ -134,11 +135,14 @@ export async function setupAndOpenPrintQueue(
   const mock = new SocketIOMock(page);
   const gameShell = new GameShellPage(page);
   await mock.setup();
-  configurePrintQueueMock(mock, options);
+  configurePrintQueueMock(mock, { ...options, usableShipSpatial: true });
 
   await loginViaUI(page, mock);
   await gameShell.joinGame('Join Game in Progress');
   await expect(page).toHaveURL(/left:game-main/, { timeout: 10_000 });
+  if (!options.usableShipSpatial) {
+    configurePrintQueueMock(mock, options);
+  }
 
   await gameShell.openNav('Fabrication Lab');
   await expect(page).toHaveURL(/left:fabrication-lab/, { timeout: 10_000 });

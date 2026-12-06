@@ -56,7 +56,6 @@ export function registerSharedSessionHandlers(mock: SocketIOMock): void {
   registerMarketSharedSession(mock, {
     character: CHARACTER,
     ships: [SHIP_IN_SOL],
-    joinEvent: 'game-join',
   });
 }
 

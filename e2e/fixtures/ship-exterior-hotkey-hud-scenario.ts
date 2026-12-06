@@ -1,4 +1,5 @@
 import { TEST_PLAYER } from '../helpers/auth-helper';
+import { firstTargetCelestialBodies } from './first-target-full-mission-flow-scenario';
 import {
   missionUpsertCorrelationEcho,
   registerMissionCharacterList,
@@ -62,6 +63,8 @@ function nonLaunchableSensorItem() {
  * with exactly one launchable payload in launch slot 1.
  */
 export function configureShipExteriorHotkeyHudMock(mock: SocketIOMock, options: HotkeyHudMockOptions = {}): void {
+  const celestialBodies = firstTargetCelestialBodies(SHIP_EXTERIOR_HOTKEY_HUD_CHARACTER_ID);
+  const destroyedBodyIds = new Set<string>();
   registerMissionCharacterList(mock, [
     {
       id: SHIP_EXTERIOR_HOTKEY_HUD_CHARACTER_ID,
@@ -108,7 +111,7 @@ export function configureShipExteriorHotkeyHudMock(mock: SocketIOMock, options: 
       solarSystemId: 'sol',
       positionKm: { x: 1_000_000, y: 0, z: 0 },
       distanceKm: 900_000,
-      celestialBodies: [],
+      celestialBodies: celestialBodies.filter((body) => !destroyedBodyIds.has(body.id)),
     },
   }));
 
@@ -160,6 +163,9 @@ export function configureShipExteriorHotkeyHudMock(mock: SocketIOMock, options: 
       itemType?: string;
     };
     options.onLaunchItemRequest?.(payload);
+    if (payload.targetCelestialBodyId) {
+      destroyedBodyIds.add(payload.targetCelestialBodyId);
+    }
     return {
       event: 'launch-item-response',
       data: {

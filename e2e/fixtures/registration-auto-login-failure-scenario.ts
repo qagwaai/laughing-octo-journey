@@ -1,23 +1,18 @@
 import { SocketIOMock } from './socket-mock';
 
-export const REGISTER_RESPONSE = {
-  success: true,
-  message: 'Registration successful!',
-};
-
-export const LOGIN_FAILURE_RESPONSE = {
+export const REGISTER_UNKNOWN_OUTCOME_RESPONSE = {
   success: false,
-  message: 'Auto-login failed. Please try again.',
+  message: 'Registration could not be confirmed. Please try again.',
+  reason: 'outcome_unknown',
 };
 
-export function registerAutoLoginFailureHandlers(mock: SocketIOMock): void {
+export function registerUnknownRegistrationOutcomeHandlers(mock: SocketIOMock): void {
   mock.on('register', () => ({
     event: 'register-response',
-    data: REGISTER_RESPONSE,
+    data: REGISTER_UNKNOWN_OUTCOME_RESPONSE,
   }));
 
-  mock.on('login', () => ({
-    event: 'login-response',
-    data: LOGIN_FAILURE_RESPONSE,
-  }));
+  mock.on('login', () => {
+    throw new Error('An unconfirmed registration must not trigger login.');
+  });
 }

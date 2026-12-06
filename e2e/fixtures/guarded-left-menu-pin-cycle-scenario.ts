@@ -1,4 +1,6 @@
 import { TEST_PLAYER } from '../helpers/auth-helper';
+import { characterListResponse as buildCharacterListResponse } from './character-list-scenario';
+import { gameJoinResponse } from './shared-session-bootstrap';
 import { SocketIOMock } from './socket-mock';
 
 const FIRST_TARGET_MISSION_ID = 'first-target';
@@ -11,12 +13,7 @@ const characterWithStartedMission = {
 };
 
 function characterListResponse(characters: object[]) {
-  return {
-    success: true,
-    message: '',
-    playerName: TEST_PLAYER,
-    characters,
-  };
+  return buildCharacterListResponse(characters, TEST_PLAYER, '');
 }
 
 export function registerGuardedLeftMenuPinCycleHandlers(mock: SocketIOMock): void {
@@ -25,7 +22,7 @@ export function registerGuardedLeftMenuPinCycleHandlers(mock: SocketIOMock): voi
     data: characterListResponse([characterWithStartedMission]),
   }));
 
-  mock.on('game-join-request', () => null);
+  mock.on('game-join-request', gameJoinResponse);
 
   mock.on('ship-list-by-owner-request', () => ({
     event: 'ship-list-by-owner-response',
