@@ -101,6 +101,13 @@ defers unsupported majors. Angular Three currently requires Three.js below
 0.183, and Angular Three Soba does not support the proposed Troika 0.54 upgrade.
 Revisit these ignores when upstream peer ranges support the new versions.
 
+The CLI-only 22.3 update is validated against the existing Angular 21 runtime,
+compiler, and build packages, including compilation of a generated component.
+It removes the vulnerable legacy CLI dependency chain; it is not approval to
+upgrade the Angular framework to 22 while Angular Three excludes that version.
+Lockfile regeneration currently requires resolving the pre-existing Soba/Troika
+peer mismatch; CI must still use ordinary pinned `npm ci`, without peer bypasses.
+
 ## E2E CI seed fixture
 
 The GitHub Actions Playwright workflow checks out Forge, starts it with MongoDB,
