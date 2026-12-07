@@ -105,9 +105,9 @@
     "zone.js": "^0.16.3"
   },
   "devDependencies": {
-    "@analogjs/vite-plugin-angular": "^2.9.2",
+    "@analogjs/vite-plugin-angular": "^3.0.1",
     "@analogjs/vitest-angular": "^2.9.2",
-    "@angular/build": "21.2.29",
+    "@angular/build": "21.2.31",
     "@angular/cli": "22.3.0",
     "@angular/compiler-cli": "21.2.26",
     "@angular/localize": "21.2.26",
@@ -122,10 +122,10 @@
     "eslint": "^10.13.0",
     "jsdom": "^31.0.1",
     "postcss": "^8.5.32",
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.2",
     "prettier-plugin-organize-imports": "^4.1.0",
     "prettier-plugin-tailwindcss": "^0.8.0",
-    "tailwindcss": "^4.3.4",
+    "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "vitest": "^4.1.12"
   },
