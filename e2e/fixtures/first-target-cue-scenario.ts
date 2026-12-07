@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { TEST_PLAYER } from '../helpers/auth-helper';
+import { firstTargetCelestialBodies } from './first-target-full-mission-flow-scenario';
 import {
   missionUpsertCorrelationEcho,
   registerMissionCharacterList,
@@ -17,6 +18,8 @@ export function registerFirstTargetCueMock(mock: SocketIOMock): void {
 }
 
 export function configureFirstTargetCueMock(mock: SocketIOMock): void {
+  const celestialBodies = firstTargetCelestialBodies(FIRST_TARGET_CUE_CHARACTER_ID);
+  const destroyedBodyIds = new Set<string>();
   registerMissionCharacterList(mock, [
     {
       id: FIRST_TARGET_CUE_CHARACTER_ID,
@@ -106,7 +109,7 @@ export function configureFirstTargetCueMock(mock: SocketIOMock): void {
       solarSystemId: 'sol',
       positionKm: { x: 1000000, y: 0, z: 0 },
       distanceKm: 900000,
-      celestialBodies: [],
+      celestialBodies: celestialBodies.filter((body) => !destroyedBodyIds.has(body.id)),
     },
   }));
 
@@ -159,6 +162,9 @@ export function configureFirstTargetCueMock(mock: SocketIOMock): void {
       itemId?: string;
       itemType?: string;
     };
+    if (payload.targetCelestialBodyId) {
+      destroyedBodyIds.add(payload.targetCelestialBodyId);
+    }
     return {
       event: 'launch-item-response',
       data: {
@@ -296,6 +302,18 @@ export async function waitForShipExteriorTestApi(sharedPage: Page, recover?: () 
 }
 
 export async function advanceMissionToManufactureStep(sharedPage: Page): Promise<void> {
+  await expect
+    .poll(() => sharedPage.evaluate(() => {
+      const api = (
+        window as Window & {
+          __shipExteriorBareSceneTestUtils?: {
+            legacy?: { getAsteroidSamples?: () => Array<{ revealedMaterial?: { material?: string } | null }> };
+          };
+        }
+      ).__shipExteriorBareSceneTestUtils?.legacy;
+      return api?.getAsteroidSamples?.().some((sample) => sample.revealedMaterial?.material === 'Iron') ?? false;
+    }))
+    .toBe(true);
   await sharedPage.evaluate(() => {
     const api = (
       window as Window & {

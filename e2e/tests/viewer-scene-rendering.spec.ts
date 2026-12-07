@@ -510,6 +510,15 @@ test.describe('Viewer — Scene Rendering', () => {
     await expect.poll(renderedBodyNames).not.toContain('Filter Asteroid');
     await asteroids.check();
     await page.reload();
+    await expect(page).toHaveURL(/left:login/);
+    await page.locator('#playerName').fill(TEST_PLAYER);
+    await page.locator('#password').fill('testpassword123');
+    await page.locator('#password').press('Enter');
+    await expect(page).toHaveURL(/left:character-list/);
+    await new GameShellPage(page).joinGame();
+    await expect(page).toHaveURL(/left:game-main/);
+    await navigateToSystemScene(page, mock, [...SOL_SYSTEM_BODIES, asteroid]);
+    await new ViewerPage(page).expectSceneLoaded();
     await expect(asteroids).not.toBeChecked();
     await expect(planets).toBeChecked();
     await expect.poll(renderedBodyNames).toContain('Earth');
@@ -810,7 +819,6 @@ test.describe('Viewer — Scene Rendering', () => {
       message: 'Login successful',
       sessionKey: TEST_SESSION_KEY,
       playerId: 'player-id-001',
-      preferredLocale: 'it',
     };
 
     mock.on('login', () => ({
@@ -821,11 +829,10 @@ test.describe('Viewer — Scene Rendering', () => {
     await page.goto('/(left:login)?locale=it');
     await mock.connected;
 
+    await page.locator('#locale').selectOption('it');
     await page.locator('#playerName').fill(TEST_PLAYER);
     await page.locator('#password').fill('testpassword123');
-    await page.locator('button[type="submit"]').click();
-
-    mock.push('login-response', loginResponse);
+    await page.locator('#password').press('Enter');
     await expect(page).toHaveURL(/left:character-list/, { timeout: 10_000 });
 
     // Must join a game before viewer menu is enabled

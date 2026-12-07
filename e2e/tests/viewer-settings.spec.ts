@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { SocketIOMock } from '../fixtures/socket-mock';
-import { registerViewerSolarSystemList } from '../fixtures/viewer-fixture-helpers';
-import { SOL_SUMMARY, SOL_SYSTEM_BODIES, solarSystemGetResponse } from '../fixtures/viewer-scene-rendering-scenario';
+import { navigateWithinSession } from '../fixtures/shared-session-bootstrap';
+import { setupViewerSceneTest, SOL_SYSTEM_BODIES, solarSystemGetResponse } from '../fixtures/viewer-scene-rendering-scenario';
+import { GameShellPage } from '../page-objects/game-shell.page';
 import { loginViaUI, openLoginAndWaitForSocket, TEST_PASSWORD, TEST_PLAYER, TEST_SESSION_KEY } from '../helpers/auth-helper';
 import { ViewerPage } from '../page-objects/viewer.page';
 
@@ -65,15 +66,12 @@ test.describe('Public Settings', () => {
 });
 
 test('keeps a single graph overlay when a viewer scene mounts and Settings leaves it in place', async ({ page }) => {
-  const mock = new SocketIOMock(page);
-  await mock.setup();
-  registerViewerSolarSystemList(mock, { solarSystems: [SOL_SUMMARY] });
+  const { mock } = await setupViewerSceneTest(page);
   mock.on('solar-system-get-request', () => ({
     event: 'solar-system-get-response',
     data: solarSystemGetResponse(SOL_SYSTEM_BODIES),
   }));
-  await loginViaUI(page, mock);
-  await page.goto('/splash(left:settings)');
+  await navigateWithinSession(page, '/splash(left:settings)');
   const checkbox = page.getByRole('checkbox', { name: 'Show 3d performance graphs', exact: true });
   await checkbox.check();
   await expect(page.locator('app-root > .stats canvas').first()).toBeVisible();
@@ -96,10 +94,8 @@ test('keeps a single graph overlay when a viewer scene mounts and Settings leave
 
 for (const primary of ['splash', 'ship-exterior-view']) {
   test(`Settings controls session-only graphs without replacing the ${primary} scene`, async ({ page }) => {
-    const mock = new SocketIOMock(page);
-    await mock.setup();
-    await loginViaUI(page, mock);
-    await page.goto(`/${primary}(left:stellar-initiation)`);
+    const { mock } = await setupViewerSceneTest(page);
+    await navigateWithinSession(page, `/${primary}(left:stellar-initiation)`);
 
     const settingsButton = page.getByRole('button', { name: 'Settings', exact: true });
     await expect(settingsButton.locator('svg')).toBeAttached();
@@ -130,6 +126,16 @@ for (const primary of ['splash', 'ship-exterior-view']) {
     await expect(visibleGraphs).toHaveCount(0);
     await checkbox.check();
     await page.reload();
+    if (primary === 'ship-exterior-view') {
+      await expect(page).toHaveURL(/left:login/);
+    } else {
+      await expect(checkbox).not.toBeChecked();
+      await expect(page.locator('app-guarded-left-menu')).toHaveCount(0);
+    }
+    await loginViaUI(page, mock);
+    await new GameShellPage(page).joinGame();
+    await expect(page).toHaveURL(/left:game-main/);
+    await navigateWithinSession(page, `/${primary}(left:settings)`);
     await expect(checkbox).not.toBeChecked();
     await expect(visibleGraphs).toHaveCount(0);
 

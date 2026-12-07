@@ -3,6 +3,7 @@ import type { Mesh, MeshStandardMaterial, PerspectiveCamera, Scene } from 'three
 import type { MarketSummary } from '../../src/app/model/market-list';
 import type { PairedNavigationEstimate, SolarSystemGetRequest, ViewerBody } from '../../src/app/model/solar-system-get';
 import { ACTIVE_SHIP, setupViewerSceneTest, solarSystemGetResponse } from '../fixtures/viewer-scene-rendering-scenario';
+import { navigateWithinSession } from '../fixtures/shared-session-bootstrap';
 import { expectStationHabitatMotion } from '../helpers/station-habitat-helper';
 import { GameShellPage } from '../page-objects/game-shell.page';
 import { ViewerPage } from '../page-objects/viewer.page';
@@ -861,7 +862,8 @@ test.describe('Station-specific viewer models', () => {
     }));
     await openSystem(page, [mars, ...moons], station);
     await expect(page.getByTestId('viewer-station-status')).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
-    const target = page.locator('tr', { hasText: station.displayName }).locator('button.details-target-btn');
+    const target = page.locator('tr', { hasText: station.displayName })
+      .getByRole('button', { name: 'Target', exact: true });
     await target.click();
     await expect(page.getByTestId('viewer-zoom-slider').locator('input')).toHaveValue('0', { timeout: 15_000 });
     await expect.poll(async () => (await readScene(page)).stationCentered).toBe(true);
@@ -930,13 +932,15 @@ test.describe('Station-specific viewer models', () => {
       expect(requests[0]).toContain(quality === 'standard' ? 'station-150k.glb' : 'station-75k.glb');
       await expectStationHabitatMotion(page, 'app-viewer-scene-page ngt-canvas');
 
-      const otherTarget = page.locator('tr', { hasText: 'Other Mars Station' }).locator('button.details-target-btn');
+      const otherTarget = page.locator('tr', { hasText: 'Other Mars Station' })
+        .getByRole('button', { name: 'Target', exact: true });
       await otherTarget.click();
       await expect.poll(async () => (await readScene(page)).cameraNear).toBe(0.1);
       await page.getByTestId('viewer-inspect-target').click();
       await expect(page.getByTestId('viewer-inspector-closeup')).toHaveCount(0);
       await page.getByTestId('viewer-inspector-close').click();
-      const marsTarget = page.locator('tr', { hasText: 'Mars Orbital Market' }).locator('button.details-target-btn');
+      const marsTarget = page.locator('tr', { hasText: 'Mars Orbital Market' })
+        .getByRole('button', { name: 'Target', exact: true });
       await marsTarget.click();
       await expect(marsTarget).toHaveAttribute('aria-pressed', 'true');
       await expect
@@ -1019,7 +1023,7 @@ test.describe('Station-specific viewer models', () => {
       data: { success: true, markets: [market] },
     }));
     await page.route('**/models/sol-mars-station-*.glb*', (route) => route.abort('failed'));
-    await page.goto('/splash(left:viewer//right:station-view/sol/sol-mars-orbit)');
+    await navigateWithinSession(page, '/splash(left:viewer//right:station-view/sol/sol-mars-orbit)');
     await expect(page.getByRole('heading', { name: 'Mars Orbital Market' })).toBeVisible();
     const status = page.getByTestId('station-view-status');
     await expect(status).toHaveAttribute('data-state', 'error', { timeout: 30_000 });
@@ -1028,7 +1032,7 @@ test.describe('Station-specific viewer models', () => {
     await page.getByRole('button', { name: 'Retry station model' }).click();
     await expect(status).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
     await expect.poll(async () => (await readScene(page)).models).toBe(1);
-    await page.goto('/splash(left:viewer//right:station-view/sol/another-mars-station)');
+    await navigateWithinSession(page, '/splash(left:viewer//right:station-view/sol/another-mars-station)');
     await expect(page.getByTestId('station-view-error')).toContainText(
       'No dedicated model is available for this station.',
     );
@@ -1041,7 +1045,8 @@ test.describe('Touch-accessible station close-ups', () => {
 
   test('opens and leaves the station close-up using visible buttons', async ({ page }) => {
     await openSystem(page);
-    await page.locator('tr', { hasText: 'Mars Orbital Market' }).locator('button.details-target-btn').tap();
+    await page.locator('tr', { hasText: 'Mars Orbital Market' })
+      .getByRole('button', { name: 'Target', exact: true }).tap();
     await expect(page.getByTestId('viewer-info-panel').getByRole('button', { name: 'Open close-up' })).toHaveCount(0);
     await page.getByTestId('viewer-inspect-target').tap();
     await page.getByRole('button', { name: 'Open close-up', exact: true }).tap();

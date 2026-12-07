@@ -2,10 +2,12 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { TEST_PLAYER } from '../helpers/auth-helper';
 import { GameShellPage } from '../page-objects/game-shell.page';
 import { ViewerPage } from '../page-objects/viewer.page';
+import { CHARACTER_LIST_DEFAULT_SHIP } from './character-list-scenario';
 import { SocketIOMock } from './socket-mock';
 import {
   registerViewerCharacterList,
   registerViewerGameJoin,
+  registerViewerShipListByOwner,
   registerViewerSolarSystemList,
 } from './viewer-fixture-helpers';
 import { loginAndJoinViewerSession } from './viewer-session-bootstrap';
@@ -92,6 +94,10 @@ export async function setupViewer(page: Page): Promise<void> {
   registerViewerCharacterList(mock, { characters: [CHARACTER] });
 
   registerViewerGameJoin(mock);
+  registerViewerShipListByOwner(mock, {
+    characterId: CHARACTER.id,
+    ships: [CHARACTER_LIST_DEFAULT_SHIP],
+  });
   registerViewerSolarSystemList(mock, {
     solarSystems: [SOL_SUMMARY],
     message: 'ok',

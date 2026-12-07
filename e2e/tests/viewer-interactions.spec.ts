@@ -106,7 +106,8 @@ test.describe('Viewer — Interaction Behaviors', () => {
       const viewer = new ViewerPage(page);
       await viewer.expectSceneLoaded();
       await viewer.switchToDistanceView();
-      const button = page.locator('tr', { hasText: selected.displayName }).locator('button.details-target-btn');
+      const button = page.locator('tr', { hasText: selected.displayName })
+        .getByRole('button', { name: 'Target', exact: true });
       if (bodyType === 'asteroid') {
         await expect(page.getByTestId('viewer-group-asteroids')).not.toBeChecked();
         await expect(button).toBeDisabled();
@@ -186,7 +187,8 @@ test.describe('Viewer — Interaction Behaviors', () => {
     const viewerPage = new ViewerPage(page);
     await viewerPage.expectSceneLoaded();
     await viewerPage.switchToDistanceView();
-    const target = page.locator('tr', { hasText: 'Sol Market Alpha' }).locator('button.details-target-btn');
+    const target = page.locator('tr', { hasText: 'Sol Market Alpha' })
+      .getByRole('button', { name: 'Target', exact: true });
     await expect(target).toBeVisible();
 
     const readStation = () =>

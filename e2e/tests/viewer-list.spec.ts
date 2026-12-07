@@ -582,7 +582,6 @@ test.describe('Viewer — Solar System List', () => {
       message: 'Login successful',
       sessionKey: TEST_SESSION_KEY,
       playerId: 'player-id-001',
-      preferredLocale: 'it',
     };
 
     mock.on('login', () => ({
@@ -593,11 +592,10 @@ test.describe('Viewer — Solar System List', () => {
     await page.goto('/(left:login)?locale=it');
     await mock.connected;
 
+    await loginPage.localeSelect.selectOption('it');
     await loginPage.playerNameInput.fill(TEST_PLAYER);
     await loginPage.passwordInput.fill('testpassword123');
-    await loginPage.submitButton.click();
-
-    mock.push('login-response', loginResponse);
+    await loginPage.passwordInput.press('Enter');
     await expect(page).toHaveURL(/left:character-list/, { timeout: 10_000 });
 
     // Must join a game before viewer menu is enabled

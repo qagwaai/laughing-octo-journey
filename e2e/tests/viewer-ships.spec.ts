@@ -368,10 +368,7 @@ test.describe.serial('Viewer — Character Ships', () => {
     await expect(sharedViewerPage.sceneError).toHaveCount(0);
   });
 
-  test('renders unknown-spatial legend swatch and triggers lazy repair upsert', async () => {
-    // A ship arriving with sun-origin spatial — the legacy synthetic placeholder
-    // case — should: (a) surface the unknown-location legend entry, and
-    // (b) cause the client to re-issue a deterministic ship upsert to repair it.
+  test('renders unknown-spatial legend without overwriting backend ship coordinates', async () => {
     const BROKEN_SHIP = {
       id: 'ship-broken-1',
       name: 'Wraith',
@@ -386,9 +383,9 @@ test.describe.serial('Viewer — Character Ships', () => {
       },
     };
 
-    let capturedShipUpsertRequest: any = null;
+    const capturedShipUpsertRequests: unknown[] = [];
     sharedMock.on('ship-upsert-request', (data) => {
-      capturedShipUpsertRequest = data;
+      capturedShipUpsertRequests.push(data);
       return {
         event: 'ship-upsert-response',
         data: { success: true, message: '', playerName: TEST_PLAYER, characterId: 'char-viewer-1' },
@@ -401,14 +398,6 @@ test.describe.serial('Viewer — Character Ships', () => {
     await expect(shipsPage.unknownShipLegendItem).toBeVisible({ timeout: 5_000 });
     await expect(shipsPage.unknownShipLegendItem).toContainText('Unknown location');
 
-    // Lazy repair: the client re-issues the deterministic asteroid-belt upsert.
-    expect(capturedShipUpsertRequest).not.toBeNull();
-    expect(capturedShipUpsertRequest).toHaveProperty('playerName', TEST_PLAYER);
-    expect(capturedShipUpsertRequest).toHaveProperty('characterId', 'char-viewer-1');
-    expect(capturedShipUpsertRequest?.ship?.id).toBe('ship-broken-1');
-    const pos = capturedShipUpsertRequest?.ship?.spatial?.positionKm;
-    expect(pos).toBeTruthy();
-    const magnitude = Math.hypot(pos.x, pos.y, pos.z);
-    expect(magnitude).toBeGreaterThan(1e7);
+    expect(capturedShipUpsertRequests).toEqual([]);
   });
 });

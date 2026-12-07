@@ -3,6 +3,14 @@ import { loginViaUI } from '../helpers/auth-helper';
 import type { GameShellPage } from '../page-objects/game-shell.page';
 import type { SocketIOMock } from './socket-mock';
 
+export async function navigateWithinSession(page: Page, url: string): Promise<void> {
+  // Traverse a same-document history entry so guarded deep links retain in-memory authentication.
+  await page.evaluate((target) => window.history.pushState(null, '', target), url);
+  await page.goBack();
+  await page.goForward();
+  await expect(page).toHaveURL(new URL(url, page.url()).href);
+}
+
 export function gameJoinResponse(request: unknown) {
   if (
     !request ||

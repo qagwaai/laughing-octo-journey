@@ -123,6 +123,11 @@ selected ship was rehydrated; persisted tokens alone do not authenticate the use
 Manually delivered request responses must carry the captured request correlation.
 Scene fixtures must supply authoritative celestial bodies rather than expecting
 client-generated contacts. Samples and launch requests retain those backend IDs.
+Wait for authoritative contacts before invoking scan utilities. Login response
+fixtures must not add unsupported locale fields; choose the locale on the form.
+Use exact accessible button names to distinguish targeting from route planning.
+For guarded deep-link tests that must preserve the current session, use
+`navigateWithinSession` rather than a full-page navigation.
 
 ## E2E CI seed fixture
 
