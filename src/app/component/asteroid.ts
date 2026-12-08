@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   CUSTOM_ELEMENTS_SCHEMA,
@@ -531,6 +532,7 @@ export function resolveAsteroidRockGeometry(params: {
   selector: 'app-asteroid',
   templateUrl: './asteroid.html',
   imports: [NgtArgs],
+  changeDetection: ChangeDetectionStrategy.Eager,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class Asteroid {
@@ -752,7 +754,8 @@ export class Asteroid {
   });
 
   constructor() {
-    const beforeRender = inject(ASTEROID_BEFORE_RENDER_FN);    const injectStoreFn = inject(ASTEROID_INJECT_STORE_FN);
+    const beforeRender = inject(ASTEROID_BEFORE_RENDER_FN);
+    const injectStoreFn = inject(ASTEROID_INJECT_STORE_FN);
     const store = injectStoreFn();
     const _pos = new THREE.Vector3();
 

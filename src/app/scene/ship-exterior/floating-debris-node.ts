@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   CUSTOM_ELEMENTS_SCHEMA,
@@ -94,6 +95,7 @@ type DebrisGeometryKind = 'box' | 'capsule' | 'octahedron' | 'icosahedron';
     </ngt-group>
   `,
   imports: [NgtArgs],
+  changeDetection: ChangeDetectionStrategy.Eager,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class FloatingDebrisNode {

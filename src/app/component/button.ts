@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   ElementRef,
@@ -40,6 +41,7 @@ export const BUTTON_BOX_FN = new InjectionToken<typeof box>('BUTTON_BOX_FN', {
     </ngtc-physics>
   `,
   imports: [NgtArgs, NgtcPhysics],
+  changeDetection: ChangeDetectionStrategy.Eager,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class Button {

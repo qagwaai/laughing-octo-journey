@@ -1,5 +1,6 @@
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   computed,
@@ -100,6 +101,7 @@ const START_SCANNING_UI_EVENT = 'cold-boot:start-scanning';
     }
   `,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     NgtCanvas,
     NgtsStats,

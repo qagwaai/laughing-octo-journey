@@ -89,31 +89,36 @@ Use Node 24 LTS (`24.22.0` in `.nvmrc`) and npm `11.18.0` as declared in
 `package.json`. CI reads the shared Node pin and installs the declared npm version.
 The E2E job uses this frontend toolchain for both frontend and backend installation
 and execution; the backend runtime is therefore covered by full E2E qualification.
-Angular 21, TypeScript 5.9, Vitest 4, and its matching coverage provider remain
-unchanged. Moving to Vitest 5 is a separate migration with Angular builder and
-Angular Three compatibility prerequisites.
+The current stack uses Angular 22, Angular Three 5, TypeScript 6.0, and Vitest 5
+with its matching coverage provider.
 
 ## Dependency update compatibility
 
-Keep Node types aligned with the Node 24 runtime and Vitest/coverage on version 4
-while Angular 21 build tooling requires it. Dependabot groups Vitest updates and
-defers unsupported majors. Angular Three currently requires Three.js below
-0.183, and Angular Three Soba does not support the proposed Troika 0.54 upgrade.
-Revisit these ignores when upstream peer ranges support the new versions.
+Keep Node types aligned with the Node 24 runtime, and update Vitest and
+`@vitest/coverage-v8` together. Angular framework packages and compiler tooling
+must also be updated together because of their exact-version peer dependencies.
+Use ordinary pinned `npm ci` without peer-dependency bypasses.
 
-The CLI-only 22.3 update is validated against the existing Angular 21 runtime,
-compiler, and build packages, including compilation of a generated component.
-It removes the vulnerable legacy CLI dependency chain; it is not approval to
-upgrade the Angular framework to 22 while Angular Three excludes that version.
-Lockfile regeneration currently requires resolving the pre-existing Soba/Troika
-peer mismatch; CI must still use ordinary pinned `npm ci`, without peer bypasses.
-Specifically, Soba 4.2.4 declares optional Troika support below 0.53, while the
-project uses 0.53.1. Updating the Angular framework and compiler from 21.2.26
-to 21.2.27 was deferred until that mismatch can be addressed; individual
-framework package upgrades fail Angular's exact-version peer requirements.
-The compatible tooling batch updated Angular build to 21.2.32, the Analog Vite
-plugin to 3.0.1, Prettier to 3.10.2, and Tailwind to 4.3.5 without changing
-the Angular runtime or Troika version.
+Angular Three 5.1 supports Angular 22.3.2, Three.js 0.187, and Troika 0.54.
+Soba 5.1 still declares `camera-controls` `^2.8.0`, so version 3 remains
+unsupported; revisit the deferred [upgrade](https://github.com/qagwaai/laughing-octo-journey/pull/100)
+when Soba supports it, then validate camera interactions in browser tests.
+The project's use of Soba controls does not by itself establish version 3
+compatibility.
+
+The [Dependabot configuration](../.github/dependabot.yml) groups Vitest updates
+and ignores unsupported versions: Three.js and its types at `>=0.188.0`, Troika
+at `>=0.55.0`, camera-controls at `>=3.0.0`, and Vitest and its coverage provider
+at `>=6.0.0`. Revisit these limits when the relevant upstream peer ranges expand.
+Angular and Node types major updates remain ignored separately.
+
+Vitest maps Three.js's OpenType CDN import to the matching pinned local
+`opentype.js` package because Node cannot import that URL. Keep the alias and
+package version aligned when upgrading Three.js. The Angular 22 migrations
+explicitly preserve eager change detection where needed and add safe-navigation
+compatibility wrappers; they also suppress two extended template diagnostics in
+`tsconfig.app.json`. Review those migration choices when changing affected
+components or template diagnostics.
 
 ## Socket fixture contract alignment
 

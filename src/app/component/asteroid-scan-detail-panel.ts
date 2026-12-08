@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type {
   ShipSceneAsteroidSample,
   ShipSceneScannableDebrisSample,
@@ -14,6 +14,7 @@ type ShipExteriorScanDetail =
   selector: 'app-asteroid-scan-detail-panel',
   standalone: true,
   templateUrl: './asteroid-scan-detail-panel.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./asteroid-scan-detail-panel.css'],
 })
 export class AsteroidScanDetailPanel {

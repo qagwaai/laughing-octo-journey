@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   CUSTOM_ELEMENTS_SCHEMA,
@@ -38,6 +39,7 @@ export const GLTF_RESOURCE_FN = new InjectionToken('GLTF_RESOURCE_FN', {
     />
   `,
   imports: [NgtArgs],
+  changeDetection: ChangeDetectionStrategy.Eager,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class ExpendableDartShip {

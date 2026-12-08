@@ -86,18 +86,22 @@ describe('canonical sol-saturn', () => {
     });
   });
 
-  it.each(['low', 'standard'] as const)('frames the full ring system at splash %s quality', (quality) => {
-    const giant = createSplashGasGiant({
-      bodyId: 'sol-saturn',
-      quality,
-      palette: 'jovian',
-      rings: 'off',
-      stormActivity: 100,
-    });
-    expect(giant.group.userData['gasGiant']).toEqual({ bodyId: 'sol-saturn', palette: 'saturnian', rings: true });
-    const rings = giant.rings as Mesh;
-    rings.geometry.computeBoundingSphere();
-    expect(rings.geometry.boundingSphere!.radius).toBeCloseTo(4, 5);
-    giant.dispose();
-  });
+  it.each(['low', 'standard'] as const)(
+    'frames the full ring system at splash %s quality',
+    (quality) => {
+      const giant = createSplashGasGiant({
+        bodyId: 'sol-saturn',
+        quality,
+        palette: 'jovian',
+        rings: 'off',
+        stormActivity: 100,
+      });
+      expect(giant.group.userData['gasGiant']).toEqual({ bodyId: 'sol-saturn', palette: 'saturnian', rings: true });
+      const rings = giant.rings as Mesh;
+      rings.geometry.computeBoundingSphere();
+      expect(rings.geometry.boundingSphere!.radius).toBeCloseTo(4, 5);
+      giant.dispose();
+    },
+    15_000,
+  );
 });

@@ -135,7 +135,7 @@ checks for stylesheet parsing errors without suppressing jsdom diagnostics.
 ### Dependency Security
 
 Angular framework packages, `@angular/compiler-cli`, and `@angular/localize`
-are pinned to `21.2.26`. Upgrade these together, including animations, forms,
+are pinned to `22.3.2`. Upgrade these together, including animations, forms,
 and both platform-browser packages: their exact-version peer dependencies make
 individual framework bumps uninstallable. CLI/build and Material/CDK have
 separate compatible version ranges and are not part of this framework patch.
@@ -143,17 +143,15 @@ Validate coordinated updates with `npm ci`, `npm run typecheck`, `npm run build`
 `npm run test:ci`, and `npm run e2e -- --reporter=line --workers=1 --retries=0`.
 
 The security workflow installs the lockfile with `npm ci --ignore-scripts` and
-runs `npm audit --audit-level=high`. The CLI is pinned to `22.3.0` and
-`@angular/build` to `21.2.32`, independently of the Angular 21 framework.
-The CLI-only major update was validated with Angular 21; it does not imply
-Angular Three supports Angular 22.
-
-The existing lockfile installs with ordinary `npm ci`, but fresh dependency
-resolution exposes a pre-existing peer mismatch: `angular-three-soba` 4.2.4
-requires optional `troika-three-text` below 0.53, while this project uses
-0.53.1. The coordinated Angular 21.2.27 framework update is deferred until that
-conflict can be resolved and validated. Do not bypass peer checks in CI.
-The lockfile also resolves `source-map-js` to `1.2.2` for
+runs `npm audit --audit-level=high`. The CLI and `@angular/build` are pinned
+to `22.3.0`. Angular Three 5 supports this Angular 22 release, Three.js 0.187,
+and Troika 0.54. Soba's `camera-controls` peer range remains `^2.8.0`, so the
+[version 3 upgrade](https://github.com/qagwaai/laughing-octo-journey/pull/100)
+is deferred. Do not bypass peer checks in CI. Vitest resolves Three.js's OpenType
+CDN import to the matching local package so tests do not depend on network module
+loading. See [Dependency update compatibility](docs/testing-policy.md#dependency-update-compatibility)
+for migration and Dependabot details.
+The lockfile resolves `source-map-js` to a patched version for
 [GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q);
 keep this transitive patch when regenerating the lockfile.
 Refresh vulnerable transitive dependencies within their existing compatible
@@ -220,9 +218,9 @@ For PRs touching SW-13 stabilization scope (stateful gameplay tests, readiness a
 
 ## Features
 
-- Angular 21
-- Angular Three v4
-- THREE.js 0.182
+- Angular 22
+- Angular Three v5
+- THREE.js 0.187
 - `.glsl` loader setup
 - Tailwind CSS
 - Prettier

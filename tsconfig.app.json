@@ -8,5 +8,13 @@
   },
   "files": ["src/main.ts"],
   "include": ["src/**/*.ts", "src/**/*.d.ts"],
-  "exclude": ["src/**/*.spec.ts", "src/**/*.vitest.ts", "src/test.ts", "src/testing/**"]
+  "exclude": ["src/**/*.spec.ts", "src/**/*.vitest.ts", "src/test.ts", "src/testing/**"],
+  "angularCompilerOptions": {
+    "extendedDiagnostics": {
+      "checks": {
+        "nullishCoalescingNotNullable": "suppress",
+        "optionalChainNotNullable": "suppress"
+      }
+    }
+  }
 }

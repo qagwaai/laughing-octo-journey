@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   effect,
@@ -54,6 +55,7 @@ export const PLANET_BAKE_FN = new InjectionToken('PLANET_BAKE_FN', {
     </ngt-mesh>
   `,
   imports: [NgtArgs, Cursor],
+  changeDetection: ChangeDetectionStrategy.Eager,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class Planet {

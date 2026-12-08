@@ -1,4 +1,4 @@
-import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, CUSTOM_ELEMENTS_SCHEMA, input } from '@angular/core';
 import { NgtArgs } from 'angular-three';
 
 interface BackgroundStarSample {
@@ -56,6 +56,7 @@ function generateBackgroundStars(
   standalone: true,
   templateUrl: './background-stars.html',
   imports: [NgtArgs],
+  changeDetection: ChangeDetectionStrategy.Eager,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class BackgroundStars {

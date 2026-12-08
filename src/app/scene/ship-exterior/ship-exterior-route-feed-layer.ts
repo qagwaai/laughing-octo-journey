@@ -1,4 +1,4 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, CUSTOM_ELEMENTS_SCHEMA, input } from '@angular/core';
 import { NgtArgs } from 'angular-three';
 import { ViewerShipMesh } from '../viewer/viewer-ship-mesh';
 
@@ -75,6 +75,7 @@ export interface ShipExteriorRouteSceneEncounterShip {
     }
   `,
   imports: [NgtArgs, ViewerShipMesh],
+  changeDetection: ChangeDetectionStrategy.Eager,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class ShipExteriorRouteFeedLayer {

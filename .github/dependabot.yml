@@ -16,18 +16,20 @@ updates:
         update-types:
           - 'version-update:semver-major'
       - dependency-name: 'three'
-        versions: ['>=0.183.0']
+        versions: ['>=0.188.0']
       - dependency-name: '@types/three'
-        versions: ['>=0.183.0']
+        versions: ['>=0.188.0']
       - dependency-name: 'troika-three-text'
-        versions: ['>=0.54.0']
+        versions: ['>=0.55.0']
+      - dependency-name: 'camera-controls'
+        versions: ['>=3.0.0']
       - dependency-name: '@types/node'
         update-types:
           - 'version-update:semver-major'
       - dependency-name: 'vitest'
-        versions: ['>=5.0.0']
+        versions: ['>=6.0.0']
       - dependency-name: '@vitest/coverage-v8'
-        versions: ['>=5.0.0']
+        versions: ['>=6.0.0']
 
   - package-ecosystem: github-actions
     directory: /

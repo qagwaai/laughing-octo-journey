@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   ElementRef,
@@ -39,6 +40,7 @@ export const BEFORE_RENDER_FN = new InjectionToken<typeof _beforeRender>('BEFORE
     </ngt-mesh>
   `,
   imports: [NgtArgs],
+  changeDetection: ChangeDetectionStrategy.Eager,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class Cube {

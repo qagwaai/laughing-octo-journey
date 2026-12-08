@@ -52,11 +52,11 @@
     </div>
     <div class="planet-view-panel__row">
       <span>{{ t.game.viewer.planetViewRadiusLabel }}</span>
-      <strong>{{ formatNumber(selectedBody()!.physicalCatalog?.radiusKm) }} km</strong>
+      <strong>{{ formatNumber($safeNavigationMigration(selectedBody()!.physicalCatalog?.radiusKm)) }} km</strong>
     </div>
     <div class="planet-view-panel__row">
       <span>{{ t.game.viewer.planetViewDistanceLabel }}</span>
-      <strong>{{ formatNumber(selectedBody()!.orbitalElements?.semiMajorAxisKm) }} km</strong>
+      <strong>{{ formatNumber($safeNavigationMigration(selectedBody()!.orbitalElements?.semiMajorAxisKm)) }} km</strong>
     </div>
 
     <div class="planet-view-panel__section-label">{{ t.game.viewer.planetViewMoonsLabel }}</div>

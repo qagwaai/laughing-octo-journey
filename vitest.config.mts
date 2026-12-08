@@ -8,6 +8,8 @@ export default defineConfig(() => ({
     alias: {
       '@pmndrs/vanilla': '@pmndrs/vanilla/index.js',
       '@pmndrs/cannon-worker-api': '@pmndrs/cannon-worker-api/dist/index.js',
+      // Three's TTFLoader imports this CDN URL, which Node cannot load in tests.
+      'https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/+esm': 'opentype.js',
     },
   },
   ssr: {
