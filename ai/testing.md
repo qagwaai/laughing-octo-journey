@@ -8,16 +8,16 @@ The project uses Vitest for unit/component/integration tests and Playwright for 
 
 ### Vitest (`vitest.config.mts`)
 
-- Framework: Vitest 4.1.8 with `@analogjs/vitest-angular`
+- Framework: Vitest 4 with `@analogjs/vitest-angular` and `@analogjs/vite-plugin-angular`
 - TypeScript config: `tsconfig.spec.json`
 - Test files: `**/*.vitest.ts` alongside source files
 - Coverage: Enabled via `--coverage` flag
 
 ### Playwright (`playwright.config.ts`)
 
-- Framework: Playwright 1.59.1
+- Framework: Playwright (see the lockfile for the installed version)
 - Test files: `e2e/tests/*.spec.ts`
-- Reporter: HTML (auto-opens on failure), line reporter for CLI
+- Reporter: HTML (does not auto-open), line reporter for CLI
 - Browsers: Configured via `npm run e2e:install`
 
 ## Running Tests

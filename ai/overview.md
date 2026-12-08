@@ -13,22 +13,22 @@ A browser-based, single-page game application built with Angular 21 + Angular Th
 
 ## Core Tech Stack
 
-| Layer | Technology |
-| --- | --- |
-| Framework | Angular 21.2.14 (standalone components, zoneless change detection) |
-| Language | TypeScript 5.9.3 |
-| 3D Engine | Three.js 0.182.0 via Angular Three (`angular-three`) |
-| Physics | Cannon-ES via `angular-three-cannon` |
-| Post-processing | `angular-three-postprocessing` |
-| Controls | `angular-three-soba` (OrbitControls) |
-| Styling | Tailwind CSS 4.3.1 + CSS modules |
-| Real-time | `socket.io-client` 4.8.3 |
-| State | Angular Signals (reactive) + custom service facades |
-| i18n | Custom proxy-based locale system (en, it) |
-| Unit/Component Tests | Vitest 4.1.8 + `@analogjs/vitest-angular` |
-| E2E Tests | Playwright 1.59.1 |
-| Linting | ESLint 10.4.1 |
-| Formatting | Prettier 3.8.3 |
+| Layer                | Technology                                                         |
+| -------------------- | ------------------------------------------------------------------ |
+| Framework            | Angular 21.2.26 (standalone components, zoneless change detection) |
+| Language             | TypeScript 5.9.3                                                   |
+| 3D Engine            | Three.js 0.182.0 via Angular Three (`angular-three`)               |
+| Physics              | Cannon-ES via `angular-three-cannon`                               |
+| Post-processing      | `angular-three-postprocessing`                                     |
+| Controls             | `angular-three-soba` (OrbitControls)                               |
+| Styling              | Tailwind CSS 4.3.5 + CSS modules                                   |
+| Real-time            | `socket.io-client` 4.8.3                                           |
+| State                | Angular Signals (reactive) + custom service facades                |
+| i18n                 | Custom proxy-based locale system (en, it)                          |
+| Unit/Component Tests | Vitest 4 + `@analogjs/vitest-angular`                              |
+| E2E Tests            | Playwright (see lockfile for version)                              |
+| Linting              | ESLint 10                                                          |
+| Formatting           | Prettier 3.10.2                                                    |
 
 ## Key Architectural Decisions
 

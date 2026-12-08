@@ -107,6 +107,13 @@ It removes the vulnerable legacy CLI dependency chain; it is not approval to
 upgrade the Angular framework to 22 while Angular Three excludes that version.
 Lockfile regeneration currently requires resolving the pre-existing Soba/Troika
 peer mismatch; CI must still use ordinary pinned `npm ci`, without peer bypasses.
+Specifically, Soba 4.2.4 declares optional Troika support below 0.53, while the
+project uses 0.53.1. Updating the Angular framework and compiler from 21.2.26
+to 21.2.27 was deferred until that mismatch can be addressed; individual
+framework package upgrades fail Angular's exact-version peer requirements.
+The compatible tooling batch updated Angular build to 21.2.32, the Analog Vite
+plugin to 3.0.1, Prettier to 3.10.2, and Tailwind to 4.3.5 without changing
+the Angular runtime or Troika version.
 
 ## Socket fixture contract alignment
 
@@ -157,6 +164,18 @@ Keep this fixture small and deterministic; do not replace it with a production
 archive dependency. If the Playwright run fails before producing JUnit output,
 the summary step skips report generation to avoid a secondary failure. The
 Playwright step's result remains authoritative and is not changed by that skip.
+
+### Dependency and E2E validation (2026-12-07)
+
+For commit `76e9d43`, the pinned npm clean install and audit, production build,
+unit, Security Hygiene, CodeQL, and
+[full E2E workflow](https://github.com/qagwaai/laughing-octo-journey/actions/runs/47883235989)
+passed. The E2E run reported 317 passed directly, two passed on retry, and two
+skipped; synthetic seed preflight and Forge health checks passed. The two
+retrying tests covered touch planet close-up and ship flight steering.
+The preceding `2fe09ba` E2E run failed two planet-surface tests and had six
+flaky tests; those failures did not recur in the final run. Passing on retry
+is not evidence that these tests are deterministic.
 
 ## Temporary E2E runner pin
 

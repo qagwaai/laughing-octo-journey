@@ -13,7 +13,9 @@ This is a template to get started with Angular Three.
 
 ## Getting Started
 
-- Clone this repository and run `npm install` to install the dependencies.
+- Use the Node and npm versions in `package.json`, then run `npm ci` to install
+  the committed lockfile. See [Dependency Security](#dependency-security)
+  before regenerating it.
 - Run `npm start` to start the development server.
 - Run `npm run start:host` to bind the development server to all network interfaces, then open `http://<your-computer's-LAN-IP>:4200` from another device on the same network. Allow port 4200 through your firewall if needed; this does not expose the app to the public internet.
 
@@ -133,18 +135,24 @@ checks for stylesheet parsing errors without suppressing jsdom diagnostics.
 ### Dependency Security
 
 Angular framework packages, `@angular/compiler-cli`, and `@angular/localize`
-are pinned to `21.2.25`. Upgrade these together, including animations, forms,
+are pinned to `21.2.26`. Upgrade these together, including animations, forms,
 and both platform-browser packages: their exact-version peer dependencies make
 individual framework bumps uninstallable. CLI/build and Material/CDK have
 separate compatible version ranges and are not part of this framework patch.
 Validate coordinated updates with `npm ci`, `npm run typecheck`, `npm run build`,
 `npm run test:ci`, and `npm run e2e -- --reporter=line --workers=1 --retries=0`.
 
-CI installs the lockfile with `npm ci --ignore-scripts` and runs `npm audit --audit-level=high`.
-CLI and build tooling are pinned to `21.2.29`, independently of the framework
-packages. CLI brings patched Zod `4.6.6` and MCP SDK `1.32.1`; build tooling
-brings Undici `7.30.1` and Piscina `5.3.2`. The old MCP SDK and Piscina overrides
-are no longer needed because the tooling requires patched versions directly.
+The security workflow installs the lockfile with `npm ci --ignore-scripts` and
+runs `npm audit --audit-level=high`. The CLI is pinned to `22.3.0` and
+`@angular/build` to `21.2.32`, independently of the Angular 21 framework.
+The CLI-only major update was validated with Angular 21; it does not imply
+Angular Three supports Angular 22.
+
+The existing lockfile installs with ordinary `npm ci`, but fresh dependency
+resolution exposes a pre-existing peer mismatch: `angular-three-soba` 4.2.4
+requires optional `troika-three-text` below 0.53, while this project uses
+0.53.1. The coordinated Angular 21.2.27 framework update is deferred until that
+conflict can be resolved and validated. Do not bypass peer checks in CI.
 The lockfile also resolves `source-map-js` to `1.2.2` for
 [GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q);
 keep this transitive patch when regenerating the lockfile.
@@ -158,19 +166,19 @@ E2E tests are organized into **four partitions** for focused iteration and faste
 
 ### Partitions
 
-1. **auth-route** (21 tests) — Auth & locale flows
+1. **auth-route** — Auth & locale flows
    - `npm run e2e:auth-route`
    - Tests login, registration, and locale-specific auth behavior
 
-2. **viewer-3d** (61 tests) — Rendering & 3D scene interaction
+2. **viewer-3d** — Rendering & 3D scene interaction
    - `npm run e2e:3d`
    - Tests viewer rendering, viewer-ships, planet zoom, and ship-exterior flight/persistence
 
-3. **stateful-gameplay** (74 tests) — Game state & workflows
+3. **stateful-gameplay** — Game state & workflows
    - `npm run e2e:stateful`
    - Tests character lifecycle, mission board, market hub, repair, print queue, and first-target progression
 
-4. **full suite** (156 app tests + setup) — All tests
+4. **full suite** — All tests
    - `npm run e2e:full` or `npm run e2e`
    - Required for merge gate; use this to catch cross-partition issues
 
@@ -180,6 +188,9 @@ A partition enforcement gate (`npm run e2e:partition:check`) runs automatically 
 
 - Every new spec is assigned to exactly one partition
 - No unclassified or multiply-assigned specs break builds
+
+The gate reports the current spec and test counts; Playwright's executed total
+can differ because of setup, projects, and parameterized cases.
 
 If you add a new e2e test:
 
@@ -210,8 +221,8 @@ For PRs touching SW-13 stabilization scope (stateful gameplay tests, readiness a
 ## Features
 
 - Angular 21
-- Angular Three v3
-- THREE.js 0.171
+- Angular Three v4
+- THREE.js 0.182
 - `.glsl` loader setup
 - Tailwind CSS
 - Prettier
@@ -222,7 +233,7 @@ When saving from `left:character-setup`, a successful backend response now autom
 `left:character-list`.
 
 - Applies to both create and edit save flows.
-- Starter-ship provisioning still runs for newly created characters.
+- Ship data is hydrated from the backend rather than replayed by the client.
 - Regression coverage: `e2e/tests/character-add.spec.ts`, `e2e/tests/character-edit.spec.ts`
 
 ## Scene Route Label Ownership
