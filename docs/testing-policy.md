@@ -114,7 +114,11 @@ Angular and Node types major updates remain ignored separately.
 
 Vitest maps Three.js's OpenType CDN import to the matching pinned local
 `opentype.js` package because Node cannot import that URL. Keep the alias and
-package version aligned when upgrading Three.js. The Angular 22 migrations
+package version aligned when upgrading Three.js. Vitest also resolves the ESM
+entrypoints of `maath`, `meshline`, `cannon-es-debugger`, `troika-three-text`,
+and `troika-three-utils` to avoid their CommonJS imports of Three.js. Check
+those entrypoint paths and rerun the suite when updating these packages.
+The Angular 22 migrations
 explicitly preserve eager change detection where needed and add safe-navigation
 compatibility wrappers; they also suppress two extended template diagnostics in
 `tsconfig.app.json`. Review those migration choices when changing affected

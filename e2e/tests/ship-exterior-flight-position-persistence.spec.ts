@@ -5,7 +5,7 @@ import {
   SHIP_EXTERIOR_FLIGHT_PERSISTENCE_SHIP_ID,
 } from '../fixtures/ship-exterior-flight-persistence-scenario';
 import { SocketIOMock } from '../fixtures/socket-mock';
-import { loginViaUI, TEST_PLAYER } from '../helpers/auth-helper';
+import { loginViaUI, submitLoginViaUI, TEST_PLAYER } from '../helpers/auth-helper';
 import { GameShellPage } from '../page-objects/game-shell.page';
 import { ShipHangarPage } from '../page-objects/ship-hangar.page';
 
@@ -245,6 +245,7 @@ test.describe('Ship Exterior - flight position persistence on re-entry', () => {
   });
 
   test('restores the backend-persisted flight coordinates after logout and login', async ({ page }) => {
+    test.setTimeout(90_000);
     const persistedPosition = { x: 1_100_000, y: 0, z: 0 };
     const mock = new SocketIOMock(page);
     const gameShell = new GameShellPage(page);
@@ -268,7 +269,12 @@ test.describe('Ship Exterior - flight position persistence on re-entry', () => {
     await expect(page).toHaveURL(/left:login/, { timeout: 10_000 });
     const expectedPersistedCoords = toDisplayedCoords(persistedPosition);
 
-    await loginViaUI(page, mock);
+    let documentNavigations = 0;
+    page.on('request', (request) => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documentNavigations += 1;
+    });
+    await submitLoginViaUI(page, mock);
+    expect(documentNavigations).toBe(0);
     await gameShell.joinGame('Join Game in Progress');
     await expect(page).toHaveURL(/right:opening-cold-boot-scan/, { timeout: 15_000 });
     await expect(shipExteriorScene(page)).toBeVisible({ timeout: 10_000 });

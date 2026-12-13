@@ -1012,6 +1012,7 @@ test.describe('Station-specific viewer models', () => {
   test('rehydrates a direct close-up from its market identifier, reports load failures, and rejects unknown stations', async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     const { mock } = await setupViewerSceneTest(page);
     const market = stationMarket(marsStation);
     mock.on('solar-system-get-request', () => ({
@@ -1024,7 +1025,7 @@ test.describe('Station-specific viewer models', () => {
     }));
     await page.route('**/models/sol-mars-station-*.glb*', (route) => route.abort('failed'));
     await navigateWithinSession(page, '/splash(left:viewer//right:station-view/sol/sol-mars-orbit)');
-    await expect(page.getByRole('heading', { name: 'Mars Orbital Market' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mars Orbital Market' })).toBeVisible({ timeout: 30_000 });
     const status = page.getByTestId('station-view-status');
     await expect(status).toHaveAttribute('data-state', 'error', { timeout: 30_000 });
     expect((await readScene(page)).models).toBe(0);

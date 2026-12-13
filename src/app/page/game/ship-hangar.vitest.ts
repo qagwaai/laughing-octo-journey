@@ -11,6 +11,7 @@ import {
 } from '../../../testing';
 import { SHIP_LIST_BY_OWNER_REQUEST_EVENT, SHIP_LIST_BY_OWNER_RESPONSE_EVENT } from '../../model/ship-list-by-owner';
 import { MarketService } from '../../services/market.service';
+import { appLogger } from '../../services/logger';
 import { MissionNavigationService } from '../../services/mission-navigation';
 import { MissionService } from '../../services/mission.service';
 import { SessionService } from '../../services/session.service';
@@ -1462,7 +1463,11 @@ describe('ShipHangarPage', () => {
         cb({
           success: true,
           transaction: {
-            purchasedShip: { id: 's-new', shipName: 'Scavenger Pod' },
+            purchasedShip: {
+              id: 's-new',
+              shipName: 'Scavenger Pod',
+              navigationPlacement: { status: 'supported', lineageId: 'lineage-1' },
+            },
           },
         });
       });
@@ -1473,6 +1478,42 @@ describe('ShipHangarPage', () => {
       expect(component['devToolStatus']()).toBe('Purchased Scavenger Pod (s-new). Refreshing hangar...');
       expect(component['isBuyingTestShip']()).toBe(false);
       expect(controllableShipService.pendingResponses.length).toBe(1);
+    });
+
+    it.each([
+      { placement: undefined, status: 'missing' },
+      { placement: { status: 'supported' }, status: 'invalid' },
+    ])('logs $status placement without failing the committed purchase', ({ placement, status }) => {
+      const controllableShipService = createControllableShipService();
+      const localSessionService = createMockSessionService('test-session-key');
+      localSessionService.setActiveShip(createShip('s-active') as any);
+      const { component, marketService } = setup({
+        socketService,
+        sessionService: localSessionService,
+        shipService: controllableShipService,
+        navigationState: { playerName: 'Pioneer', joinCharacter: { id: 'c-1', characterName: 'Nova' } },
+        connected: false,
+      });
+      const warn = vi.spyOn(appLogger, 'warn').mockImplementation(() => {});
+      marketService.listMarketsByLocation.mockImplementation((_req: any, cb: (r: any) => void) => {
+        cb({ success: true, markets: [{ marketId: 'm-1', solarSystemId: 'sol', marketName: 'Station Alpha' }] });
+      });
+      marketService.buyMarket.mockImplementation((_req: any, cb: (r: any) => void) => {
+        cb({ success: true, transaction: { purchasedShip: {
+          id: 's-new', shipName: 'Scavenger Pod', navigationPlacement: placement,
+        } } });
+      });
+
+      component.buyScavengerPodFromClosestMarket();
+
+      expect(warn).toHaveBeenCalledWith(
+        '[market-buy-contract] Purchased ship omitted or returned invalid navigation placement metadata.',
+        { status, shipId: 's-new' },
+      );
+      expect(component['devToolError']()).toBeNull();
+      expect(component['devToolStatus']()).toBe('Purchased Scavenger Pod (s-new). Refreshing hangar...');
+      expect(controllableShipService.pendingResponses.length).toBe(1);
+      warn.mockRestore();
     });
   });
 

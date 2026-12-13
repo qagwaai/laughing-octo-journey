@@ -36,6 +36,22 @@ describe('mapLocalCelestialBodiesToSamples', () => {
     expect(sample.clusterCenterKm).toEqual(center);
   });
 
+  it('preserves universe metadata on the server body in local samples', () => {
+    const metadata = {
+      schemaVersion: 'non-sol-universe-v1',
+      provenance: { origin: 'catalog', sourceReferences: ['catalog'], fieldSources: [] },
+    } satisfies NonNullable<CelestialBodyListItem['universeMetadata']>;
+    const samples = mapLocalCelestialBodiesToSamples([
+      buildBody({ id: 'catalog', universeMetadata: metadata }),
+      buildBody({ id: 'null', universeMetadata: null }),
+      buildBody({ id: 'absent' }),
+    ], center);
+
+    expect(samples[0].serverCelestialBody?.universeMetadata).toEqual(metadata);
+    expect(samples[1].serverCelestialBody?.universeMetadata).toBeNull();
+    expect(samples[2].serverCelestialBody).not.toHaveProperty('universeMetadata');
+  });
+
   it('distinguishes shared bodies with the same source scan ID', () => {
     const samples = mapLocalCelestialBodiesToSamples([
       buildBody({ id: 'one', sourceScanId: 'sample-a1' }),

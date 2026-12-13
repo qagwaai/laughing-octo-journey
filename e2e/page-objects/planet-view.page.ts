@@ -16,6 +16,6 @@ export class PlanetViewPage {
   }
 
   get canvas() {
-    return this.page.locator('canvas').first();
+    return this.page.locator('.planet-view-host ngt-canvas canvas');
   }
 }

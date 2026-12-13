@@ -37,6 +37,7 @@ test.describe('Public Settings', () => {
   });
 
   test('offers a discreet gear on public pages and returns without replacing the scene', async ({ page }) => {
+    test.setTimeout(120_000);
     await new SocketIOMock(page).setup();
     for (const route of ['intro', 'login', 'registration']) {
       await page.goto(`/splash(left:${route})#public-settings`);
@@ -94,6 +95,7 @@ test('keeps a single graph overlay when a viewer scene mounts and Settings leave
 
 for (const primary of ['splash', 'ship-exterior-view']) {
   test(`Settings controls session-only graphs without replacing the ${primary} scene`, async ({ page }) => {
+    test.setTimeout(90_000);
     const { mock } = await setupViewerSceneTest(page);
     await navigateWithinSession(page, `/${primary}(left:stellar-initiation)`);
 

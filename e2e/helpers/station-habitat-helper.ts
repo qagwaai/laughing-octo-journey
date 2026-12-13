@@ -21,14 +21,20 @@ async function sampleHabitatMotion(page: Page, canvasSelector: string) {
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     const initial = ring.quaternion.clone();
     const startedAt = performance.now();
+    let previousFrameAt = startedAt;
+    let longestFrameMs = 0;
     const position = ring.position.toArray();
     const before = transforms();
     for (let frame = 0; frame < 8; frame++) {
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const now = performance.now();
+      longestFrameMs = Math.max(longestFrameMs, now - previousFrameAt);
+      previousFrameAt = now;
     }
     return {
       angle: ring.quaternion.angleTo(initial),
       elapsedMs: performance.now() - startedAt,
+      longestFrameMs,
       axleUnmoved: JSON.stringify(position) === JSON.stringify(ring.position.toArray()),
       stationUnmoved: JSON.stringify(before) === JSON.stringify(transforms()),
     };
@@ -39,7 +45,11 @@ export async function expectStationHabitatMotion(page: Page, canvasSelector: str
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const moving = await sampleHabitatMotion(page, canvasSelector);
   expect(moving.angle).toBeGreaterThan(0.001);
-  expect(moving.angle).toBeCloseTo((Math.PI * 2 * moving.elapsedMs) / 60_000, 2);
+  const radiansPerMs = (Math.PI * 2) / 60_000;
+  // Sampling and rendering callbacks can land on opposite sides of a frame.
+  expect(Math.abs(moving.angle - radiansPerMs * moving.elapsedMs)).toBeLessThanOrEqual(
+    radiansPerMs * (moving.longestFrameMs + 1),
+  );
   expect(moving.axleUnmoved).toBe(true);
   expect(moving.stationUnmoved).toBe(true);
 

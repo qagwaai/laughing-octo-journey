@@ -35,8 +35,42 @@ export interface MarketBuyPurchasedShip {
   shipName: string;
   model: string;
   tier: number;
+  navigationPlacement: MarketBuyNavigationPlacement;
   inventory: Array<{ itemId: string; itemType: string }>;
   ownership: MarketBuyPurchasedShipOwnership;
+}
+
+export type MarketBuyNavigationPlacement =
+  | { status: 'supported'; lineageId: string }
+  | { status: 'unsupported'; reason: string; message: string };
+
+export type MarketBuyNavigationPlacementValidation =
+  | MarketBuyNavigationPlacement
+  | { status: 'missing' }
+  | { status: 'invalid' };
+
+export function readMarketBuyNavigationPlacement(value: unknown): MarketBuyNavigationPlacementValidation {
+  if (value === undefined) {
+    return { status: 'missing' };
+  }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return { status: 'invalid' };
+  }
+
+  const candidate = value as Record<string, unknown>;
+  if (candidate['status'] === 'supported') {
+    return Object.keys(candidate).length === 2 && typeof candidate['lineageId'] === 'string'
+      ? { status: 'supported', lineageId: candidate['lineageId'] }
+      : { status: 'invalid' };
+  }
+  if (candidate['status'] === 'unsupported') {
+    return Object.keys(candidate).length === 3 &&
+      typeof candidate['reason'] === 'string' &&
+      typeof candidate['message'] === 'string'
+      ? { status: 'unsupported', reason: candidate['reason'], message: candidate['message'] }
+      : { status: 'invalid' };
+  }
+  return { status: 'invalid' };
 }
 
 export interface MarketBuyTransaction {

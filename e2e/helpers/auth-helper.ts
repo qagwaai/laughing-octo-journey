@@ -11,7 +11,7 @@ const SOCKET_CONNECTION_TIMEOUT_MS = 10_000;
  * Opens the login route and waits for the mock's authoritative namespace handshake.
  */
 export async function openLoginAndWaitForSocket(page: Page, mock: SocketIOMock): Promise<void> {
-  await page.goto('/(left:login)');
+  await page.goto('/(left:login)', { waitUntil: 'domcontentloaded' });
 
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const connectionTimeout = new Promise<never>((_, reject) => {
@@ -30,16 +30,14 @@ export async function openLoginAndWaitForSocket(page: Page, mock: SocketIOMock):
 }
 
 /**
- * Logs in via the login form using a mocked socket.io server, then waits
- * for Angular to navigate to the character-list left outlet.
+ * Submits the current login form using a connected mocked socket.io server.
  *
- * Precondition: `mock.setup()` must have been called and the login handler
- * must be registered on `mock` before calling this function.
+ * Precondition: `mock.setup()` must have been called and the socket must be connected.
  *
  * Postcondition: the page URL contains `left:character-list` and the
  * Angular SessionService holds the test session key.
  */
-export async function loginViaUI(page: Page, mock: SocketIOMock): Promise<void> {
+export async function submitLoginViaUI(page: Page, mock: SocketIOMock): Promise<void> {
   const loginResponse = {
     success: true,
     message: 'Login successful',
@@ -52,11 +50,6 @@ export async function loginViaUI(page: Page, mock: SocketIOMock): Promise<void> 
     data: loginResponse,
   }));
 
-  // Wait until the socket.io namespace-connect handshake has completed so that
-  // socket.connected === true before the form is submitted.  Without this,
-  // SocketService.emit() silently drops the login event.
-  await openLoginAndWaitForSocket(page, mock);
-
   await page.locator('#playerName').fill(TEST_PLAYER);
   await page.locator('#password').fill(TEST_PASSWORD);
 
@@ -67,15 +60,13 @@ export async function loginViaUI(page: Page, mock: SocketIOMock): Promise<void> 
   // before socket.connected flipped true.
   mock.push('login-response', loginResponse);
 
-  try {
-    await expect(page).toHaveURL(/left:character-list/, { timeout: 5_000 });
-    return;
-  } catch {
-    // Some forms only submit on explicit button click; keep a click fallback.
-    await page.locator('button[type="submit"]').click({ timeout: 5_000 });
-    mock.push('login-response', loginResponse);
-  }
+  await expect(page).toHaveURL(/left:character-list/, { timeout: 15_000 });
+}
 
-  // Wait for Angular SPA route change in the URL.
-  await expect(page).toHaveURL(/left:character-list/, { timeout: 10_000 });
+/**
+ * Opens the login route, waits for the mock connection, and submits the form.
+ */
+export async function loginViaUI(page: Page, mock: SocketIOMock): Promise<void> {
+  await openLoginAndWaitForSocket(page, mock);
+  await submitLoginViaUI(page, mock);
 }

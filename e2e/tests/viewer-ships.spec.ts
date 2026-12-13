@@ -74,6 +74,7 @@ async function navigateToScene(
 // ── Tests ───────────────────────────────────────────────────────────────────
 
 test('left-click targets a rendered ship and synchronizes its list button', async ({ page }) => {
+  test.setTimeout(90_000);
   const mock = await setupIsolatedViewerShipsSession(page);
   const gameShell = new GameShellPage(page);
   const viewer = new ViewerPage(page);

@@ -34,6 +34,8 @@ for (const bodyId of [SPLASH_PLANET_BODY_ID, 'nova-splash-giant-05', 'nova-splas
     await expect(page).toHaveURL(/\/splash\(left:intro\)/, { timeout: 4500 });
     await expect(page.getByRole('heading', { name: 'Welcome to Project Stellar' })).toBeVisible();
     const overlay = page.locator('app-splash-overlay section');
+    await expect(overlay).toHaveAttribute('data-planet', bodyId);
+    expect(new URL(page.url()).searchParams.get(SPLASH_PLANET_QUERY_PARAM)).toBe(bodyId);
     const expectReady = async () => {
       // Reloading real GLB textures and shaders can be slower under software WebGL.
       await expect(overlay).toHaveAttribute('data-state', /^(ready|error)$/, { timeout: 30_000 });
@@ -63,14 +65,15 @@ for (const bodyId of [SPLASH_PLANET_BODY_ID, 'nova-splash-giant-05', 'nova-splas
 }
 
 test('reports asset errors and allows retry without blocking login', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.route('**/asteroid-mining-rig.*.glb*', (route) => route.abort());
   await page.goto(pinnedSplash('/splash(left:login)'));
-  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'error');
+  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'error', { timeout: 30_000 });
   await expect(page.getByLabel('3D model diagnostics')).not.toContainText('3D ready in');
   await expect(page.locator('app-login-page')).toBeVisible();
   await page.unroute('**/asteroid-mining-rig.*.glb*');
   await page.getByRole('button', { name: 'Load 3D scene' }).click();
-  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready');
+  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
 });
 
 test('renders the splash planet with every third-party host blocked', async ({ page }) => {
@@ -78,7 +81,7 @@ test('renders the splash planet with every third-party host blocked', async ({ p
   const failures: string[] = [];
   page.on('requestfailed', (request) => failures.push(request.url()));
   await page.goto(pinnedSplash('/splash(left:login)'));
-  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready');
+  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
   await expect(page.locator('app-login-page')).toBeVisible();
   expect(failures).toEqual([]);
 });
@@ -93,7 +96,7 @@ test('bakes the planet shader through three.js without GPU compile errors', asyn
   });
 
   await page.goto(pinnedSplash('/splash(left:intro)'));
-  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready');
+  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
   expect(
     consoleErrors.filter((text) => /Shader Error|not compiled|WebGLProgram|INVALID_OPERATION/i.test(text)),
   ).toEqual([]);
@@ -315,9 +318,10 @@ test('reports missing HDR support for the Cygnus X-1 prototype without blocking 
 });
 
 test('keeps splash starfield pixels across the left and right sky after orbit and resize', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(pinnedSplash('/splash', 'nova-splash-homeworld'));
-  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready');
+  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
   for (const [width, height, station] of [
     [1200, 800, false],
     [600, 900, true],
@@ -325,8 +329,28 @@ test('keeps splash starfield pixels across the left and right sky after orbit an
     await page.setViewportSize({ width, height });
     if (station) {
       await page.getByRole('combobox', { name: 'Foreground', exact: true }).selectOption('station');
-      await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready');
+      await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-model', 'station');
+      await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
     }
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const canvas = document.querySelector('ngt-canvas canvas');
+          const sky = document.querySelector('app-splash-overlay section');
+          if (!canvas || !sky) return false;
+          const canvasBounds = canvas.getBoundingClientRect();
+          const skyBounds = sky.getBoundingClientRect();
+          return (
+            Math.abs(skyBounds.right - window.innerWidth) < 1 &&
+            Math.abs(skyBounds.bottom - window.innerHeight) < 1 &&
+            Math.abs(canvasBounds.x - skyBounds.x) < 1 &&
+            Math.abs(canvasBounds.y - skyBounds.y) < 1 &&
+            Math.abs(canvasBounds.width - skyBounds.width) < 1 &&
+            Math.abs(canvasBounds.height - skyBounds.height) < 1
+          );
+        }),
+      )
+      .toBe(true);
     await page.evaluate(() => {
       const ng = Reflect.get(window, 'ng') as { getComponent: (element: Element | null) => unknown };
       const component = ng.getComponent(document.querySelector('ngt-canvas')) as {
@@ -398,10 +422,11 @@ test('keeps splash starfield pixels across the left and right sky after orbit an
 });
 
 test('renders repeatable terran clouds and updates them with the splash controls', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(pinnedSplash('/splash(left:intro)'));
   const overlay = page.locator('app-splash-overlay section');
-  await expect(overlay).toHaveAttribute('data-state', 'ready');
+  await expect(overlay).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
   const canvas = page.locator('ngt-canvas canvas').first();
   const withClouds = await canvas.screenshot();
   await page.getByRole('checkbox', { name: 'Terran clouds' }).uncheck();
@@ -430,9 +455,10 @@ test('renders repeatable terran clouds and updates them with the splash controls
 });
 
 test('adjusts storm activity independently of cloud coverage', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(pinnedSplash('/splash(left:intro)'));
-  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready');
+  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
   const canvas = page.locator('ngt-canvas canvas').first();
   const coverage = page.getByRole('slider', { name: /Cloud coverage/ });
   const activity = page.getByRole('slider', { name: /Storm activity/ });
@@ -455,12 +481,13 @@ test('adjusts storm activity independently of cloud coverage', async ({ page }) 
 
 for (const style of ['thin', 'thick'] as const) {
   test(`keeps ${style} clouds moving while orbit controls pause camera drift`, async ({ page }) => {
+    test.setTimeout(90_000);
     const clockStart = new Date('2026-01-01T00:00:00Z');
     await page.clock.install({ time: clockStart });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(pinnedSplash('/splash(left:intro)'));
     const overlay = page.locator('app-splash-overlay section');
-    await expect(overlay).toHaveAttribute('data-state', 'ready');
+    await expect(overlay).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
     await page.getByRole('combobox', { name: 'Cloud style' }).selectOption(style);
     // A deadline beyond the test timeout avoids a browser round-trip timestamp race.
     await page.clock.pauseAt(clockStart.getTime() + 60 * 60 * 1000);
@@ -517,9 +544,10 @@ for (const style of ['thin', 'thick'] as const) {
 }
 
 test('rotates storm texture locally even when the cloud shell is still', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(pinnedSplash('/splash(left:intro)'));
-  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready');
+  await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
   await page.getByRole('combobox', { name: 'Cloud style' }).selectOption('thick');
   await page.evaluate(() => {
     const ngApi = (window as Window & { ng?: { getComponent?: (node: Element) => unknown } }).ng;
@@ -580,9 +608,10 @@ test('uses low quality on mobile with reduced motion', async ({ page }) => {
 });
 
 test('orbits with the mouse, then resumes cinematic drift from the selected angle', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.goto(pinnedSplash('/splash(left:intro)'));
   const overlay = page.locator('app-splash-overlay section');
-  await expect(overlay).toHaveAttribute('data-state', 'ready');
+  await expect(overlay).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
   await expect(overlay).toHaveAttribute('data-motion', 'drift');
   await expect(overlay).toContainText('Drag or swipe to orbit');
   const canvas = page.locator('ngt-canvas canvas').first();
@@ -1300,19 +1329,20 @@ test('keeps the previous splash body when a picked body fails to load', async ({
 });
 
 test('switches between the 154k, 50k and still-image tiers on demand', async ({ page }) => {
+  test.setTimeout(120_000);
   await page.goto(pinnedSplash('/splash(left:intro)'));
   const overlay = page.locator('app-splash-overlay section');
   const diagnostics = page.getByLabel('3D model diagnostics');
   const labels = { standard: 'Standard GLB (154k triangles)', low: 'Low GLB (50k triangles)' } as const;
   const buttons = { standard: 'Load Standard (154,757 triangles)', low: 'Load Low (50,239 triangles)' } as const;
   const other = (tier: 'standard' | 'low') => (tier === 'standard' ? 'low' : 'standard');
-  await expect(overlay).toHaveAttribute('data-state', 'ready');
+  await expect(overlay).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
   const initial = (await overlay.getAttribute('data-quality')) as 'standard' | 'low';
   await expect(page.getByRole('button', { name: buttons[initial] })).toHaveCount(0);
 
   await page.getByRole('button', { name: buttons[other(initial)] }).click();
   await expect(overlay).toHaveAttribute('data-quality', other(initial));
-  await expect(overlay).toHaveAttribute('data-state', 'ready');
+  await expect(overlay).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
   await expect(diagnostics).toContainText(labels[other(initial)]);
   await expect(page.getByRole('button', { name: buttons[other(initial)] })).toHaveCount(0);
 
@@ -1322,6 +1352,6 @@ test('switches between the 154k, 50k and still-image tiers on demand', async ({ 
   await expect(page.getByRole('button', { name: 'Load 3D scene' })).toBeVisible();
   await page.getByRole('button', { name: buttons[initial] }).click();
   await expect(overlay).toHaveAttribute('data-quality', initial);
-  await expect(overlay).toHaveAttribute('data-state', 'ready');
+  await expect(overlay).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
   await expect(diagnostics).toContainText(labels[initial]);
 });

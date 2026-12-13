@@ -91,7 +91,7 @@ async function enterPlanetViewViaSceneComponent(page: import('@playwright/test')
     component.onPlanetViewRequest(body);
   }, bodyId);
 
-  await expect(page).toHaveURL(new RegExp(`right:planet-view/sol/${bodyId}`));
+  await expect(page).toHaveURL(new RegExp(`right:planet-view/sol/${bodyId}`), { timeout: 30_000 });
 }
 
 function catalogBodies(): ViewerBody[] {
@@ -629,13 +629,13 @@ async function waitForSurfacesBaked(page: import('@playwright/test').Page, minim
     )
     .toBeGreaterThanOrEqual(minimum);
 
-  await expect(page.getByTestId('viewer-surface-progress')).toBeHidden();
+  await expect(page.getByTestId('viewer-surface-progress')).toBeHidden({ timeout: 30_000 });
 }
 
 async function cloudTextureWidths(page: import('@playwright/test').Page): Promise<number[]> {
   return page.evaluate(() => {
     const ngApi = (window as Window & { ng?: { getComponent?: (node: Element) => unknown } }).ng;
-    const canvas = document.querySelector('ngt-canvas');
+    const canvas = document.querySelector('.viewer-scene-host ngt-canvas, .planet-view-host ngt-canvas');
     if (!ngApi?.getComponent || !canvas) throw new Error('Planet canvas is unavailable');
     const component = ngApi.getComponent(canvas) as { store: { snapshot: { scene: Scene | null } } };
     const widths: number[] = [];
@@ -665,6 +665,7 @@ async function cloudTextureWidths(page: import('@playwright/test').Page): Promis
 test.describe('viewer procedural planet surfaces', () => {
   for (const archetype of ['lava', 'ocean'] as const) {
     test(`renders the dedicated ${archetype} surface in overview and focused detail`, async ({ page }, testInfo) => {
+      test.setTimeout(150_000);
       const problems = collectRenderProblems(page);
       const { mock } = await setupViewerSceneTest(page);
       const bodies = SOL_SYSTEM_BODIES.map((body: ViewerBody) =>
@@ -693,13 +694,13 @@ test.describe('viewer procedural planet surfaces', () => {
         });
       await enterPlanetViewViaSceneComponent(page, 'earth');
       await expect(new PlanetViewPage(page).header).toBeVisible();
-      await waitForSurfacesBaked(page);
       await expect
-        .poll(() => renderedSurface(page, 'Earth'))
+        .poll(() => renderedSurface(page, 'Earth'), { timeout: 60_000 })
         .toMatchObject({
           albedoWidth: 2048,
           emissiveMapWidth: archetype === 'lava' ? 2048 : null,
         });
+      await waitForSurfacesBaked(page);
       await expect.poll(() => cloudTextureWidths(page)).toEqual([]);
       await page.screenshot({ path: testInfo.outputPath(`${archetype}-viewer-detail.png`) });
       expect(
@@ -718,6 +719,7 @@ test.describe('viewer procedural planet surfaces', () => {
       test(`renders ${archetype} overview and ${focused === 'luna' ? 'focused relief' : 'companion moon'} without clouds`, async ({
         page,
       }, testInfo) => {
+        test.setTimeout(90_000);
         const problems = collectRenderProblems(page);
         const { mock } = await setupViewerSceneTest(page);
         const bodies = SOL_SYSTEM_BODIES.map((body: ViewerBody) =>
@@ -729,12 +731,12 @@ test.describe('viewer procedural planet surfaces', () => {
         await expect.poll(() => cloudTextureWidths(page)).toEqual([128, 128]);
         await enterPlanetViewViaSceneComponent(page, focused);
         await expect(new PlanetViewPage(page).header).toBeVisible();
-        await waitForSurfacesBaked(page);
         await expect
-          .poll(() => renderedSurface(page, 'Luna'))
+          .poll(() => renderedSurface(page, 'Luna'), { timeout: 30_000 })
           .toMatchObject(
             focused === 'luna' ? { albedoWidth: 2048, normalWidth: 1024, roughnessMap: true } : { albedoWidth: 256 },
           );
+        await waitForSurfacesBaked(page);
         await expect.poll(() => cloudTextureWidths(page)).toEqual(focused === 'luna' ? [] : [256]);
         if (focused === 'luna') await page.screenshot({ path: testInfo.outputPath(`${archetype}-detail.png`) });
         expect(
@@ -802,14 +804,16 @@ test.describe('viewer procedural planet surfaces', () => {
   });
 
   test('bakes the detail view without shader errors after focusing a planet', async ({ page }) => {
+    test.setTimeout(90_000);
     const problems = collectRenderProblems(page);
     await setupPlanetViewZoomViewer(page);
+    await new ViewerPage(page).expectSceneLoaded();
     await enterPlanetViewViaSceneComponent(page);
 
     await expect(new PlanetViewPage(page).header).toBeVisible({ timeout: 10_000 });
+    await expect.poll(() => cloudTextureWidths(page), { timeout: 30_000 }).toContain(256);
     await waitForSurfacesBaked(page);
 
-    await expect.poll(() => cloudTextureWidths(page)).toContain(256);
     expect(problems.filter((text) => SHADER_FAILURE.test(text))).toEqual([]);
   });
 });

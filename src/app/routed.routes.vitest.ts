@@ -17,14 +17,22 @@ describe('routed.routes', () => {
     expect(settingsRoutes[0].canActivate).toBeUndefined();
   });
 
-  it('redirects the empty path to the public intro entry point', () => {
+  it('redirects the empty path to the splash with intro, preserving query and fragment', async () => {
     const rootRoute = routes.find((route) => route.path === '');
-
-    expect(rootRoute).toEqual({
-      path: '',
-      redirectTo: '/intro(left:intro)',
-      pathMatch: 'full',
+    if (!rootRoute) throw new Error('Missing root splash redirect.');
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          rootRoute,
+          { path: 'splash', component: RouteStub },
+          { path: 'intro', outlet: 'left', component: RouteStub },
+        ]),
+      ],
     });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?splashPlanet=nova-splash-homeworld&market=sol-mars-orbit#preview');
+
+    expect(router.url).toBe('/splash(left:intro)?splashPlanet=nova-splash-homeworld&market=sol-mars-orbit#preview');
   });
   it.each(['/knot', '/knot(left:intro//right:login)'])(
     'redirects %s without losing named outlets, query parameters, or fragment',

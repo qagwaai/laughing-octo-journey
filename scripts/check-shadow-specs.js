@@ -16,7 +16,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const { globSync } = require('glob');
 
 // ---------------------------------------------------------------------------
 // Known violations — all 30 shadow specs identified in TEST_QUALITY_REVIEW.md
@@ -35,7 +34,7 @@ function normalize(p) {
   return p.replace(/\\/g, '/');
 }
 
-const specFiles = globSync('src/app/**/*.spec.ts', { cwd: root }).map(normalize);
+const specFiles = fs.globSync('src/app/**/*.spec.ts', { cwd: root }).map(normalize);
 
 const newViolations = [];
 const knownViolations = [];

@@ -329,6 +329,30 @@ describe('ViewerDataFacade', () => {
     expect(services.shipService.listShipsByOwner).not.toHaveBeenCalled();
   });
 
+  it('preserves universe metadata and its absence through system loading', () => {
+    const { facade, state, services } = createHarness();
+    state.activeCharacterId = null;
+    const metadata = {
+      schemaVersion: 'non-sol-universe-v1',
+      provenance: { origin: 'hypothetical', sourceReferences: [], fieldSources: [], rationale: 'Generated' },
+      generation: { generatorVersion: 'v1', seedKey: 'seed', sourceSha256: '0'.repeat(64) },
+      lifecycle: { status: 'retired', retiredAt: '2026-12-08T18:00:00Z', reason: 'Replaced' },
+    } satisfies NonNullable<ViewerBody['universeMetadata']>;
+    const starWithMetadata = { ...starBody('with-metadata'), universeMetadata: metadata };
+    const starWithNull = { ...starBody('null-metadata'), universeMetadata: null };
+    const starWithoutMetadata = starBody('absent-metadata');
+    services.solarSystemService.getSolarSystem.mockImplementation((_request: unknown, cb: (response: any) => void) => {
+      cb({ success: true, stars: [starWithMetadata, starWithNull, starWithoutMetadata], bodies: [stationBody('station-a')] });
+    });
+
+    facade.loadSystem('sol');
+
+    expect(state.sceneError).toBeNull();
+    expect(state.bodies.find((body) => body.id === 'with-metadata')?.universeMetadata).toEqual(metadata);
+    expect(state.bodies.find((body) => body.id === 'null-metadata')?.universeMetadata).toBeNull();
+    expect(state.bodies.find((body) => body.id === 'absent-metadata')).not.toHaveProperty('universeMetadata');
+  });
+
   it('requests Cygnus X-1 by system id and merges the companion star with the black hole once', () => {
     const { facade, state, services } = createHarness();
     state.currentSolarSystemId = 'cygnus-x1';

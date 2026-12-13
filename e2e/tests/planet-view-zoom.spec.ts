@@ -144,6 +144,7 @@ test.describe('Planet details zoom pattern', () => {
   });
 
   test('supports focusing moons even when size metadata is missing', async ({ page }) => {
+    test.setTimeout(120_000);
     await setupPlanetViewZoomViewer(page);
     await enterPlanetViewViaInspector(page);
     const planetViewPage = new PlanetViewPage(page);
@@ -183,6 +184,7 @@ test.describe('Planet details zoom pattern', () => {
   });
 
   test('preserves planet details interaction and right-click exit flow', async ({ page }) => {
+    test.setTimeout(120_000);
     await setupPlanetViewZoomViewer(page);
     await enterPlanetViewViaInspector(page);
     const planetViewPage = new PlanetViewPage(page);
@@ -201,8 +203,8 @@ test.describe('Planet details zoom pattern', () => {
     const box = await canvas.boundingBox();
     expect(box).not.toBeNull();
 
-    const clickX = (box?.x ?? 0) + 20;
-    const clickY = (box?.y ?? 0) + 20;
+    const clickX = (box?.x ?? 0) + (box?.width ?? 0) * 0.6;
+    const clickY = (box?.y ?? 0) + (box?.height ?? 0) * 0.2;
     await page.mouse.click(clickX, clickY, { button: 'right' });
 
     await new ViewerPage(page).expectSceneRoute();

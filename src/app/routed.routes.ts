@@ -298,7 +298,19 @@ const rightOutletRoutes: Routes = [
 const routes: Routes = [
   ...primaryRoutes,
   ...leftOutletRoutes,
-  { path: '', redirectTo: '/intro(left:intro)', pathMatch: 'full' },
+  {
+    path: '',
+    pathMatch: 'full',
+    redirectTo: () => {
+      const router = inject(Router);
+      const navigation = router.currentNavigation();
+      if (!navigation) throw new Error('Root splash redirect requires an active navigation.');
+      const target = router.parseUrl('/splash(left:intro)');
+      target.queryParams = navigation.extractedUrl.queryParams;
+      target.fragment = navigation.extractedUrl.fragment;
+      return target;
+    },
+  },
   ...rightOutletRoutes,
 ];
 

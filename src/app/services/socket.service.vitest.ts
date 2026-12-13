@@ -1,3 +1,4 @@
+import { io } from 'socket.io-client';
 import {
   CELESTIAL_BODY_LIST_REQUEST_EVENT,
   CELESTIAL_BODY_LIST_RESPONSE_EVENT,
@@ -12,6 +13,19 @@ import { ITEM_UPSERT_REQUEST_EVENT, ITEM_UPSERT_RESPONSE_EVENT, type ItemUpsertR
 import { LAUNCH_ITEM_REQUEST_EVENT, LAUNCH_ITEM_RESPONSE_EVENT, type LaunchItemRequest } from '../model/launch-item';
 import { SHIP_UPSERT_REQUEST_EVENT, SHIP_UPSERT_RESPONSE_EVENT, type ShipUpsertRequest } from '../model/ship-upsert';
 import { SocketService } from './socket.service';
+
+vi.mock('socket.io-client', () => ({
+  io: vi.fn(() => ({
+    connected: false,
+    active: true,
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    emit: vi.fn(),
+    on: vi.fn(),
+    once: vi.fn(),
+    off: vi.fn(),
+  })),
+}));
 
 describe('SocketService', () => {
   let service: SocketService;
@@ -48,7 +62,7 @@ describe('SocketService', () => {
     it('should quietly skip connecting if already connected', () => {
       const debugSpy = vi.spyOn(console, 'debug');
       // Mock socket connection
-      service['socket'] = { connected: true, disconnect: () => {} } as any;
+      replaceSocket({ connected: true, disconnect: () => {} });
       service.connect('http://localhost:3000');
 
       // Verify socket is still the same (not reconnected)
@@ -73,18 +87,21 @@ describe('SocketService', () => {
         reconnectionDelay: 500,
       };
 
-      // This will fail without a server, but we're testing option passing
+      service.disconnect();
+      vi.mocked(io).mockClear();
       service.connect('http://localhost:3000', options);
 
-      // Verify no unhandled errors
-      expect(service).toBeTruthy();
+      expect(io).toHaveBeenCalledWith(
+        'http://localhost:3000',
+        expect.objectContaining(options),
+      );
     });
   });
 
   describe('emit', () => {
     it('should warn if socket is not initialized', () => {
       const warnSpy = vi.spyOn(console, 'warn');
-      service['socket'] = null;
+      service.disconnect();
       service.emit('test', { data: 'test' });
 
       expect(warnSpy).toHaveBeenCalledWith('Socket not initialized. Use connect() first');
@@ -1202,7 +1219,7 @@ describe('SocketService', () => {
         off: (_event: string, _callback?: Function) => {},
         disconnect: () => {},
       };
-      service['socket'] = oldSocket as any;
+      replaceSocket(oldSocket);
 
       const request: ItemUpsertRequest = {
         playerName: 'Pioneer',
@@ -1540,7 +1557,7 @@ describe('SocketService', () => {
   describe('on', () => {
     it('should warn if socket not initialized', () => {
       const warnSpy = vi.spyOn(console, 'warn');
-      service['socket'] = null;
+      service.disconnect();
       const unsubscribe = service.on('test', () => {});
 
       expect(warnSpy).toHaveBeenCalledWith('Socket not initialized. Use connect() first');
@@ -1577,7 +1594,7 @@ describe('SocketService', () => {
   describe('once', () => {
     it('should warn if socket not initialized', () => {
       const warnSpy = vi.spyOn(console, 'warn');
-      service['socket'] = null;
+      service.disconnect();
       service.once('test', () => {});
 
       expect(warnSpy).toHaveBeenCalledWith('Socket not initialized. Use connect() first');

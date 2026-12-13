@@ -6,7 +6,10 @@ import { GuardedLeftMenu } from '../../component/guarded-left-menu';
 import { locale } from '../../i18n/locale';
 import { resolveActiveShipSelection } from '../../model/active-ship-selection';
 import { PlayerCharacterSummary } from '../../model/character-list';
-import { type MarketBuyResponse } from '../../model/market-buy';
+import {
+  readMarketBuyNavigationPlacement,
+  type MarketBuyResponse,
+} from '../../model/market-buy';
 import { type MarketListByLocationRequest, type MarketListByLocationResponse } from '../../model/market-list';
 import {
   coerceShipDamageProfileOrNull,
@@ -285,6 +288,15 @@ export default class ShipHangarPage implements OnDestroy {
           }
 
           const purchasedShip = buyResponse.transaction?.purchasedShip;
+          if (purchasedShip) {
+            const placement = readMarketBuyNavigationPlacement(purchasedShip.navigationPlacement);
+            if (placement.status === 'missing' || placement.status === 'invalid') {
+              appLogger.warn(
+                '[market-buy-contract] Purchased ship omitted or returned invalid navigation placement metadata.',
+                { status: placement.status, shipId: purchasedShip.id },
+              );
+            }
+          }
           this.devToolError.set(null);
           this.devToolStatus.set(
             purchasedShip

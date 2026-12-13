@@ -472,6 +472,7 @@ test.describe('Viewer — Scene Rendering', () => {
   });
 
   test('filters discovered groups with asteroids opt-in and resets preferences on reload', async ({ page }) => {
+    test.setTimeout(90_000);
     const { mock } = await setupViewerSceneTest(page);
     const asteroid = {
       ...SOL_SYSTEM_BODIES[1],

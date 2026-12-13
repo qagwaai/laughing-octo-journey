@@ -1,6 +1,7 @@
 import type { AsteroidMaterialProfile } from './asteroid-materials';
 import type { CatalogIdentity } from './catalog-identity';
 import type { CanonicalBodyType, SurfaceArchetype } from './celestial-classification';
+import type { CelestialUniverseMetadata } from './celestial-universe-metadata';
 import type { ExternalObjectDescriptor } from './external-object-descriptor';
 import { Triple } from './shared/triple';
 import { SolarSystemSummary } from './solar-system-list';
@@ -112,6 +113,7 @@ export interface ViewerBody {
   composition?: AsteroidMaterialProfile | null;
   orbitalElements?: CanonicalViewerBodyOrbitalElements | null;
   catalogIdentity?: CatalogIdentity | null;
+  universeMetadata?: CelestialUniverseMetadata | null;
   blackHoleProperties?: ViewerBlackHoleProperties | null;
   surfaceArchetype?: SurfaceArchetype | null;
   state?: 'unscanned' | 'active' | 'destroyed';

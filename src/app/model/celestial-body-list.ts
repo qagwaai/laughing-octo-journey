@@ -1,5 +1,6 @@
 import { AsteroidMaterialProfile } from './asteroid-materials';
 import type { CatalogIdentity } from './catalog-identity';
+import type { CelestialUniverseMetadata } from './celestial-universe-metadata';
 import type { CanonicalBodyType, SurfaceArchetype } from './celestial-classification';
 import type { PagedListResponseMetadata } from './paged-list';
 import type {
@@ -68,6 +69,7 @@ export interface CelestialBodyListItem {
   hygId?: string | null;
   isCatalogBody?: boolean;
   catalogIdentity?: CatalogIdentity | null;
+  universeMetadata?: CelestialUniverseMetadata | null;
   orbitalElements?: CanonicalViewerBodyOrbitalElements | null;
   visualization?: ViewerBodyVisualization | null;
   spectralClass?: string | null;
