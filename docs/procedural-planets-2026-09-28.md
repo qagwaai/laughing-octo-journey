@@ -3,6 +3,35 @@
 Date: 2026-09-28
 Status: Stages 1-3 implemented and validated. Sol's approved Earth/Luna/Mars catalog integration is implemented alongside the procedural fallback; its remaining acceptance gates are tracked in the [Sol texture plan](./sol-textures-2026-10-08.md). Phase 4 dedicated lava and exoplanet-ocean renderers are implemented and visually accepted; details and release gates are recorded in the [Forge contract change tracker](./contract-change-2026-11-02.md).
 
+## Bake scheduling and cache accounting update (2026-12-15)
+
+Profiling identified synchronous first-use planet shader compilation inside an
+Angular effect as a browser-blocking startup cost. The
+[splash bake](../src/app/scene/planet/splash-planet.ts) now uses
+[`bakePlanetTexturesAsync`](../src/app/scene/planet/planet-bake.ts): it yields a
+task before compilation so route activation and loading UI can finish, then
+awaits Three.js `compileAsync` before drawing. Parallel compilation remains
+capability-dependent; without `KHR_parallel_shader_compile`, compilation can
+still block after that yield. This is not a guarantee of non-blocking GPU work.
+
+Each bake now reuses one scene, geometry, material, and shader program for its
+albedo, optional lava emissive, normal, and material passes. Mode and texel
+uniforms change per pass; existing output sizes and color-space settings remain.
+The synchronous Viewer/cache entry point remains available. Failed draws restore
+the previous render target and dispose partially completed targets; transient
+geometry and material are released on success or failure.
+
+When the [procedural cache](../src/app/scene/planet/planet-texture-cache.ts) adopts
+a different renderer, discarded queued jobs now count as settled before the
+queue is cleared. This prevents a permanently positive pending count; GPU
+textures still cannot be reused across renderer contexts.
+
+Focused bake/cache regressions passed 41 tests. The final full local E2E run and
+GitHub Actions passed for `3d9982e`; see the
+[testing closeout](./testing-policy.md#stabilization-closeout-2026-12-15) for
+commands, run links, retry caveats, and the unresolved historical framebuffer
+warning. These results do not replace physical-device or leak certification.
+
 ### Phase 4 renderer update (2026-11-02)
 
 The dedicated `lava-v1` and `ocean-v1` procedural renderers replace the

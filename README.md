@@ -203,6 +203,12 @@ If you add a new e2e test:
 - **Pre-commit**: Run the full suite (`e2e:full`) to catch cross-partition breakage
 - **CI**: The GitHub Actions workflow runs the full suite against Forge and MongoDB using a generated synthetic seed package, not the production seed archive. See [the E2E CI fixture policy](docs/testing-policy.md#e2e-ci-seed-fixture).
 
+The [WebGL diagnostics and isolation guide](docs/testing-policy.md#webgl-e2e-diagnostics-and-isolation)
+documents failure traces, targeted fresh-browser fixtures, and rendering-aware
+assertions. The [2026-12-15 closeout](docs/testing-policy.md#stabilization-closeout-2026-12-15)
+records the clean local full run (321 passed, 2 skipped) and green GitHub Actions
+for `3d9982e`, with retry and remaining validation caveats.
+
 ## SW-13 Stabilization Governance
 
 For PRs touching SW-13 stabilization scope (stateful gameplay tests, readiness assertions, viewer harness/spec cleanup, or governance docs):

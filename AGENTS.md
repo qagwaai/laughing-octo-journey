@@ -206,6 +206,9 @@ PLAYWRIGHT_HTML_OPEN=never npx playwright test e2e/tests/market-hub-by-location.
 - For mocked login, treat `SocketIOMock.connected` as authoritative readiness; do not spend test timeout waiting for incidental console messages.
 - When server data replaces a local fallback, wait for and act on the authoritative fixture ID rather than accepting the first transient item.
 - For timer-driven angular-three scenes, prefer Playwright Clock `fastForward()` plus stable UI-state assertions; `runFor()` may process every animation frame and exhaust the test budget under full-suite load.
+- The flight-mode, flight-position-persistence, and viewer-controls-after-target specs use `e2e/fixtures/isolated-webgl-test.ts` for fresh browser processes. Preserve this isolation; context-only reuse reproduced JavaScript-loading stalls between WebGL tests.
+- Keep failure traces without filmstrip screenshots to avoid continuous software-WebGL readbacks. Diagnose bootstrap/socket setup separately from feature assertions before increasing timeouts; see `docs/testing-policy.md`.
+- Wait for target-camera flight completion before comparing zoom values, and assert actual requested texture dimensions rather than a stale cache-ready state.
 - Reuse `ensureCharacterListReady` for character-list setup and recovery instead of creating another URL/count/login recovery loop.
 - The GitHub Actions E2E workflow creates a synthetic Forge seed package with `scripts/create-e2e-seed-package.mjs`; do not make E2E setup depend on the full production seed archive. Keep the fixture aligned with Forge validators; see `docs/testing-policy.md`.
 - Use coverage target context from `docs/testing-policy.md`.

@@ -58,6 +58,8 @@ Add new tests only when one of the following is true:
 2. A new bug class was discovered.
 3. A high-risk refactor changed control flow, state merge logic, or contracts.
 
+## WebGL E2E diagnostics and isolation
+
 Playwright retains traces on failure even when local retries are disabled. Use
 `npx playwright show-trace <trace.zip>` to distinguish fixture setup failures,
 blocked rendering, and failed application assertions before changing timeouts.
@@ -75,6 +77,61 @@ test. Context-only isolation reproduced a flight-to-viewer JavaScript-loading
 stall; fresh processes passed the same sequence three times. The fixture keeps
 configured context options, failure artifacts, and video retention without
 changing the running app server or increasing test timeouts.
+
+Diagnose the failing phase before changing a budget:
+
+- A stalled JavaScript request before Angular bootstrap or the socket handshake
+  is not evidence that flight persistence or another tested feature failed.
+  Preserve the trace and compare the same preceding-test sequence with fresh
+  browser processes; an isolated passing test alone does not establish a fix.
+- Keep process isolation limited to the specs with demonstrated cross-test
+  interference. The measured browser-launch median was about 1.3 seconds
+  (maximum about 2 seconds) in the local traced sample, not a CI guarantee.
+- Target labels update before target-camera flights finish. Wait for the
+  completion-driven zoom update before asserting that an overlay wheel event
+  leaves zoom unchanged.
+- Scope close-up canvas assertions to the detail host, and assert the requested
+  material/texture dimensions rather than accepting a previous cache-ready state.
+- For exact scene screenshots, hide overlapping DOM with screenshot-only styles.
+  Compare buffers with `Buffer.equals()` to avoid enormous byte-array diffs.
+- Login navigation waits for `domcontentloaded` and then the mock namespace
+  handshake. Reuse an already displayed login form after logout rather than
+  reloading the document solely to submit it again.
+
+### Stabilization closeout (2026-12-15)
+
+Validated implementation commit:
+[`3d9982e`](https://github.com/qagwaai/laughing-octo-journey/commit/3d9982e7721080d285ed025d82c23dfd4a9b311b).
+The final local full run reported **321 passed, 2 skipped, 0 failed** in 1.2 hours,
+with local retries disabled. The two skipped tests were not validated.
+
+Validation evidence:
+
+- `npx playwright test --reporter=line --workers=1 --output <session-results-directory>`:
+  passed, 321 passed and 2 skipped.
+- `npm run test:spec -- src\app\scene\planet\planet-bake.vitest.ts src\app\scene\planet\planet-texture-cache.vitest.ts`:
+  passed, 41 tests.
+- `npm run build`, `npm run typecheck`, targeted ESLint, and `git diff --check`:
+  passed during implementation; final E2E fixture changes also passed
+  `npm run typecheck:e2e` and targeted ESLint.
+- `npm run e2e:partition:check`, `npm run e2e:readiness:check`, and
+  `npm run sw13:adoption:check`: passed before the final full run.
+- [E2E Playwright](https://github.com/qagwaai/laughing-octo-journey/actions/runs/49569754740):
+  success, including synthetic seed preflight, Forge health checks, and
+  `npm run e2e -- --reporter=html,junit`.
+- [Unit Vitest](https://github.com/qagwaai/laughing-octo-journey/actions/runs/49569754617),
+  [Security Hygiene](https://github.com/qagwaai/laughing-octo-journey/actions/runs/49569754510),
+  and [CodeQL](https://github.com/qagwaai/laughing-octo-journey/actions/runs/49569751191):
+  success for the same commit.
+
+CI allows one retry; a successful workflow conclusion alone is not proof of
+zero retries. The local counts above must not be presented as CI counts.
+One clean local full run and green CI establish this closeout baseline, not a
+long-term flake-rate or hardware-performance certification.
+
+An intermittent `glBlitFramebuffer` feedback-loop warning observed in earlier
+runs was not independently root-caused. Do not suppress it or claim a verified
+driver fix; retain diagnostic evidence if it recurs.
 
 ## PR Checklist
 
