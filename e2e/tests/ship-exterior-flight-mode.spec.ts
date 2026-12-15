@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../fixtures/isolated-webgl-test';
 import type { ShipExteriorBareSceneTestApi } from '../../src/app/scene/ship-exterior/ship-exterior-bare-scene-test-api';
 import type { ShipSceneRuntimeSnapshot } from '../../src/app/scene/ship-exterior/ship-scene-types';
 import { configureFlightModeMock } from '../fixtures/ship-exterior-flight-mode-scenario';

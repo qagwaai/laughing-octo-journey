@@ -27,9 +27,19 @@ for (const mobile of [false, true]) {
     const railWidth = mobile ? 48 : 32;
     test.use({ viewport, hasTouch: mobile, isMobile: mobile, storageState: { cookies: [], origins: [] } });
 
-    test.beforeEach(async ({ page }) => {
+    test.beforeEach(async ({ page }, testInfo) => {
       await new SocketIOMock(page).setup();
+      // Drag coverage needs the real WebGL stats overlay to check its rail hit target.
+      const staticView = !testInfo.title.startsWith('drags back');
+      if (staticView) {
+        await page.addInitScript(() => {
+          Object.defineProperty(window, 'WebGL2RenderingContext', { value: undefined });
+        });
+      }
       await page.goto('/splash(left:login)');
+      if (staticView) {
+        await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'static');
+      }
       await expect(page.getByRole('separator')).toBeVisible();
     });
 

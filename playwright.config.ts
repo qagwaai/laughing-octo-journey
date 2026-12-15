@@ -42,7 +42,7 @@ export default defineConfig({
     launchOptions: {
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
     },
-    trace: 'on-first-retry',
+    trace: { mode: 'retain-on-failure', screenshots: false },
     video: 'on-first-retry',
     screenshot: 'only-on-failure',
   },

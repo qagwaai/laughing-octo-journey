@@ -92,24 +92,8 @@ function applyLinearSettings(texture: Texture): void {
   texture.generateMipmaps = true;
 }
 
-function renderPlanetPass(
-  renderer: WebGLRenderer,
-  climate: PlanetClimate,
-  mode: number,
-  width: number,
-  height: number,
-): WebGLRenderTarget {
-  const target = new WebGLRenderTarget(width, height, {
-    format: RGBAFormat,
-    type: UnsignedByteType,
-    depthBuffer: false,
-    stencilBuffer: false,
-    generateMipmaps: true,
-    minFilter: LinearMipmapLinearFilter,
-    magFilter: LinearFilter,
-  });
-
-  const values = buildPlanetShaderUniforms(climate, mode, width, height);
+function createPlanetPass(climate: PlanetClimate, preset: PlanetLodPreset) {
+  const values = buildPlanetShaderUniforms(climate, PLANET_BAKE_MODE_ALBEDO, preset.width, preset.height);
   const material = new RawShaderMaterial({
     glslVersion: GLSL3,
     vertexShader: PLANET_VERTEX_SHADER,
@@ -139,59 +123,105 @@ function renderPlanetPass(
   const geometry = new PlaneGeometry(2, 2);
   const scene = new Scene();
   scene.add(new Mesh(geometry, material));
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  return {
+    scene,
+    camera,
+    material,
+    dispose: () => {
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}
 
+function renderPlanetPass(
+  renderer: WebGLRenderer,
+  pass: ReturnType<typeof createPlanetPass>,
+  mode: number,
+  width: number,
+  height: number,
+): WebGLRenderTarget {
+  const target = new WebGLRenderTarget(width, height, {
+    format: RGBAFormat,
+    type: UnsignedByteType,
+    depthBuffer: false,
+    stencilBuffer: false,
+    generateMipmaps: true,
+    minFilter: LinearMipmapLinearFilter,
+    magFilter: LinearFilter,
+  });
+  pass.material.uniforms['uMode'].value = mode;
+  pass.material.uniforms['uTexel'].value = [1 / width, 1 / height];
   const previousTarget = renderer.getRenderTarget();
   try {
     renderer.setRenderTarget(target);
-    renderer.render(scene, new OrthographicCamera(-1, 1, 1, -1, 0, 1));
+    renderer.render(pass.scene, pass.camera);
+  } catch (error) {
+    target.dispose();
+    throw error;
   } finally {
     renderer.setRenderTarget(previousTarget);
-    geometry.dispose();
-    material.dispose();
   }
 
   return target;
 }
 
-function bakeOnGpu(renderer: WebGLRenderer, climate: PlanetClimate, preset: PlanetLodPreset): PlanetBakeResult {
-  const albedoTarget = renderPlanetPass(renderer, climate, PLANET_BAKE_MODE_ALBEDO, preset.width, preset.height);
-  applyAlbedoSettings(albedoTarget.texture);
-
-  let emissiveTarget: WebGLRenderTarget | undefined;
-  if (climate.archetype === 'lava') {
-    emissiveTarget = renderPlanetPass(renderer, climate, PLANET_BAKE_MODE_EMISSIVE, preset.width, preset.height);
-    applyAlbedoSettings(emissiveTarget.texture);
-  }
-
-  const detailWidth = Math.max(1, Math.round(preset.width * preset.normalScale));
-  const detailHeight = Math.max(1, Math.round(preset.height * preset.normalScale));
-
-  let normalTarget: WebGLRenderTarget | undefined;
-  if (preset.includeNormal) {
-    normalTarget = renderPlanetPass(renderer, climate, PLANET_BAKE_MODE_NORMAL, detailWidth, detailHeight);
-    applyLinearSettings(normalTarget.texture);
-  }
-
-  let materialTarget: WebGLRenderTarget | undefined;
-  if (preset.includeMaterial) {
-    materialTarget = renderPlanetPass(renderer, climate, PLANET_BAKE_MODE_MATERIAL, detailWidth, detailHeight);
-    applyLinearSettings(materialTarget.texture);
-  }
-
-  return {
-    albedo: albedoTarget.texture,
-    emissive: emissiveTarget?.texture,
-    normal: normalTarget?.texture,
-    material: materialTarget?.texture,
-    source: 'gpu',
-    climate,
-    dispose: () => {
-      albedoTarget.dispose();
-      emissiveTarget?.dispose();
-      normalTarget?.dispose();
-      materialTarget?.dispose();
-    },
+function bakeOnGpu(
+  renderer: WebGLRenderer,
+  climate: PlanetClimate,
+  preset: PlanetLodPreset,
+  pass: ReturnType<typeof createPlanetPass>,
+): PlanetBakeResult {
+  const targets: WebGLRenderTarget[] = [];
+  const render = (mode: number, width: number, height: number) => {
+    const target = renderPlanetPass(renderer, pass, mode, width, height);
+    targets.push(target);
+    return target;
   };
+  try {
+    const albedoTarget = render(PLANET_BAKE_MODE_ALBEDO, preset.width, preset.height);
+    applyAlbedoSettings(albedoTarget.texture);
+
+    let emissiveTarget: WebGLRenderTarget | undefined;
+    if (climate.archetype === 'lava') {
+      emissiveTarget = render(PLANET_BAKE_MODE_EMISSIVE, preset.width, preset.height);
+      applyAlbedoSettings(emissiveTarget.texture);
+    }
+
+    const detailWidth = Math.max(1, Math.round(preset.width * preset.normalScale));
+    const detailHeight = Math.max(1, Math.round(preset.height * preset.normalScale));
+
+    let normalTarget: WebGLRenderTarget | undefined;
+    if (preset.includeNormal) {
+      normalTarget = render(PLANET_BAKE_MODE_NORMAL, detailWidth, detailHeight);
+      applyLinearSettings(normalTarget.texture);
+    }
+
+    let materialTarget: WebGLRenderTarget | undefined;
+    if (preset.includeMaterial) {
+      materialTarget = render(PLANET_BAKE_MODE_MATERIAL, detailWidth, detailHeight);
+      applyLinearSettings(materialTarget.texture);
+    }
+
+    return {
+      albedo: albedoTarget.texture,
+      emissive: emissiveTarget?.texture,
+      normal: normalTarget?.texture,
+      material: materialTarget?.texture,
+      source: 'gpu',
+      climate,
+      dispose: () => {
+        albedoTarget.dispose();
+        emissiveTarget?.dispose();
+        normalTarget?.dispose();
+        materialTarget?.dispose();
+      },
+    };
+  } catch (error) {
+    targets.forEach((target) => target.dispose());
+    throw error;
+  }
 }
 
 function bakeOnCpu(climate: PlanetClimate, preset: PlanetLodPreset): PlanetBakeResult {
@@ -238,7 +268,7 @@ function bakeOnCpu(climate: PlanetClimate, preset: PlanetLodPreset): PlanetBakeR
   };
 }
 
-export function bakePlanetTextures(options: PlanetBakeOptions): PlanetBakeResult {
+function resolveBakeOptions(options: PlanetBakeOptions) {
   const preset = options.preset ?? PLANET_LOD[options.tier ?? 'l0'];
   const archetype =
     options.archetype ??
@@ -251,5 +281,31 @@ export function bakePlanetTextures(options: PlanetBakeOptions): PlanetBakeResult
       : 'terran');
   const climate = derivePlanetClimate(options.bodyId, archetype, options.surfaceArchetype);
 
-  return supportsGpuBake(options.renderer) ? bakeOnGpu(options.renderer, climate, preset) : bakeOnCpu(climate, preset);
+  return { climate, preset };
+}
+
+export function bakePlanetTextures(options: PlanetBakeOptions): PlanetBakeResult {
+  const { climate, preset } = resolveBakeOptions(options);
+  if (!supportsGpuBake(options.renderer)) return bakeOnCpu(climate, preset);
+  const pass = createPlanetPass(climate, preset);
+  try {
+    return bakeOnGpu(options.renderer, climate, preset, pass);
+  } finally {
+    pass.dispose();
+  }
+}
+
+/** Polls parallel shader compilation instead of blocking navigation on the first draw. */
+export async function bakePlanetTexturesAsync(options: PlanetBakeOptions): Promise<PlanetBakeResult> {
+  const { climate, preset } = resolveBakeOptions(options);
+  if (!supportsGpuBake(options.renderer)) return bakeOnCpu(climate, preset);
+  const pass = createPlanetPass(climate, preset);
+  try {
+    // Let route activation and its loading UI finish even without parallel compilation support.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await options.renderer.compileAsync(pass.scene, pass.camera);
+    return bakeOnGpu(options.renderer, climate, preset, pass);
+  } finally {
+    pass.dispose();
+  }
 }

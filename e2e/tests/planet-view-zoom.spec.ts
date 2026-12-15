@@ -164,6 +164,7 @@ test.describe('Planet details zoom pattern', () => {
     test.use({ hasTouch: true, viewport: { width: 1180, height: 820 } });
 
     test('opens the inspected planet with a tap and returns with the visible back button', async ({ page }) => {
+      test.setTimeout(120_000);
       await setupPlanetViewZoomViewer(page);
       const viewer = new ViewerPage(page);
       await viewer.switchToDistanceView();

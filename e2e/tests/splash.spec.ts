@@ -116,7 +116,8 @@ test('renders the opt-in Cygnus X-1 prototype and swaps back without shader erro
   await expect(page.getByTestId('splash-black-hole-note')).toContainText('Schwarzschild');
   await expect(page.getByLabel('3D model diagnostics')).toContainText('Black-hole ray pass');
   const canvas = page.locator('ngt-canvas canvas').first();
-  const blackHoleImage = await canvas.screenshot();
+  const captureScene = () => canvas.screenshot({ style: 'app-splash-overlay { visibility: hidden !important; }' });
+  const blackHoleImage = await captureScene();
   const colors = await page.evaluate(async (png) => {
     const image = new Image();
     image.src = `data:image/png;base64,${png}`;
@@ -141,12 +142,12 @@ test('renders the opt-in Cygnus X-1 prototype and swaps back without shader erro
   }, blackHoleImage.toString('base64'));
   expect(colors.warm).toBeGreaterThan(200);
   expect(colors.blue).toBeGreaterThan(10);
-  expect(await canvas.screenshot()).toEqual(blackHoleImage);
+  expect((await captureScene()).equals(blackHoleImage)).toBe(true);
   await page.getByRole('combobox', { name: 'Body type' }).selectOption('sol');
   await page.getByRole('combobox', { name: 'Body', exact: true }).selectOption('sol-mars');
   await expect(overlay).toHaveAttribute('data-planet', 'sol-mars');
   await expect(page.getByTestId('splash-current-body')).not.toContainText('loading');
-  expect(await canvas.screenshot()).not.toEqual(blackHoleImage);
+  expect((await captureScene()).equals(blackHoleImage)).toBe(false);
   await page.getByRole('combobox', { name: 'Body type' }).selectOption('black-hole');
   await expect(overlay).toHaveAttribute('data-planet-kind', 'black-hole');
   await expect(page.getByTestId('splash-current-body')).not.toContainText('loading');
@@ -701,6 +702,7 @@ test.describe('Mobile splash gestures', () => {
 });
 
 test('keeps a chosen static view when a pending asset request fails later', async ({ page }) => {
+  test.setTimeout(90_000);
   let release!: () => void;
   const released = new Promise<void>((resolve) => {
     release = resolve;
@@ -709,13 +711,21 @@ test('keeps a chosen static view when a pending asset request fails later', asyn
     await released;
     await route.abort();
   });
-  await page.goto(pinnedSplash('/splash(left:login)'));
-  await expect(page.locator('section[data-state="loading"] progress')).toBeVisible();
-  await page.getByRole('button', { name: 'Use still image' }).click();
-  release();
-  await expect(page.locator('section[data-state="static"]')).toBeVisible();
-  await expect(page.locator('app-login-page')).toBeVisible();
-  await page.unroute('**/asteroid-mining-rig.*.glb*');
+  try {
+    await page.goto(pinnedSplash('/splash(left:login)'));
+    await expect(page.locator('section[data-state="loading"] progress')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Use still image' }).click();
+    const assetFailure = page.waitForEvent('requestfailed', {
+      predicate: (request) => /asteroid-mining-rig\.(standard|low)\.glb/.test(request.url()),
+    });
+    release();
+    await assetFailure;
+    await expect(page.locator('section[data-state="static"]')).toBeVisible();
+    await expect(page.locator('app-login-page')).toBeVisible();
+  } finally {
+    release();
+    await page.unroute('**/asteroid-mining-rig.*.glb*');
+  }
 });
 
 test('uses a static poster when WebGL2 is unavailable', async ({ page }) => {

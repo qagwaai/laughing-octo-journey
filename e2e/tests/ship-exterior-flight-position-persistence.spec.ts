@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../fixtures/isolated-webgl-test';
 import {
   configureNavigateAwayPersistenceMock,
   SHIP_EXTERIOR_FLIGHT_PERSISTENCE_CHARACTER_ID,

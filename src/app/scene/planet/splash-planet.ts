@@ -8,7 +8,7 @@
 import type { WebGLRenderer } from 'three';
 import type { PlanetLodPreset } from '../../model/planet/planet-texture';
 import type { SplashQuality } from '../splash-state';
-import { bakePlanetTextures, type PlanetBakeResult, supportsGpuBake } from './planet-bake';
+import { bakePlanetTexturesAsync, type PlanetBakeResult, supportsGpuBake } from './planet-bake';
 import type { SurfaceArchetype } from '../../model/celestial-classification';
 
 import { SPLASH_PLANET_BODY_ID } from './splash-planet-rotation';
@@ -40,8 +40,8 @@ export function bakeSplashPlanet(
   renderer?: WebGLRenderer | null,
   bodyId: string = SPLASH_PLANET_BODY_ID,
   surfaceArchetype: SurfaceArchetype = 'rocky',
-): PlanetBakeResult {
-  return bakePlanetTextures({
+): Promise<PlanetBakeResult> {
+  return bakePlanetTexturesAsync({
     bodyId,
     surfaceArchetype,
     preset: selectSplashPlanetPreset(quality, renderer),

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures/isolated-webgl-test';
 import type { Camera, Object3D } from 'three';
 import { getCanvasFrameSignature, setupViewer } from '../fixtures/viewer-controls-after-target-scenario';
 import { ViewerPage } from '../page-objects/viewer.page';
@@ -116,6 +116,8 @@ test.describe('Viewer controls after target completion', () => {
     const slider = page.getByTestId('viewer-zoom-slider');
     await expect(slider).toBeVisible();
     await expect(panel.getByTestId('viewer-zoom-slider')).toHaveCount(0);
+    const zoom = slider.locator('input');
+    const overviewZoom = await zoom.inputValue();
 
     await page.locator('tr', { hasText: 'Earth' }).first().locator('button.details-target-btn').click();
     await page.mouse.move(2, 2);
@@ -131,7 +133,8 @@ test.describe('Viewer controls after target completion', () => {
     await qa.locator('summary').click();
     await expect(qa.getByRole('checkbox', { name: 'Enable QA controls' })).toBeVisible();
 
-    const zoom = slider.locator('input');
+    // The target label precedes the camera flight; zoom updates when that flight finishes.
+    await expect(zoom).not.toHaveValue(overviewZoom);
     const initialZoom = await zoom.inputValue();
     await panel.dispatchEvent('wheel', { deltaY: 100, bubbles: true });
     await expect(zoom).toHaveValue(initialZoom);

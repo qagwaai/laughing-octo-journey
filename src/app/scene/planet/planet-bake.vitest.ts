@@ -1,7 +1,18 @@
-import { DataTexture, NoColorSpace, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
+import {
+  DataTexture,
+  Mesh,
+  NoColorSpace,
+  RawShaderMaterial,
+  RepeatWrapping,
+  Scene,
+  SRGBColorSpace,
+  type Texture,
+  WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlanetLodPreset } from '../../model/planet/planet-texture';
-import { bakePlanetTextures, supportsGpuBake } from './planet-bake';
+import { bakePlanetTextures, bakePlanetTexturesAsync, supportsGpuBake } from './planet-bake';
 
 /** Keeps these tests off the multi-second 2048x1024 L0/L1 raster; PLANET_LOD sizes are asserted in the model suite. */
 const NORMAL_PRESET: PlanetLodPreset = {
@@ -26,7 +37,93 @@ function imageOf(texture: Texture): TextureImage {
 const originalWebGL2 = (globalThis as Record<string, unknown>)['WebGL2RenderingContext'];
 
 afterEach(() => {
+  vi.restoreAllMocks();
   (globalThis as Record<string, unknown>)['WebGL2RenderingContext'] = originalWebGL2;
+});
+
+describe('planet GPU bake scheduling', () => {
+  function rendererFixture() {
+    class FakeWebGL2Context {}
+    (globalThis as Record<string, unknown>)['WebGL2RenderingContext'] = FakeWebGL2Context;
+    const renderer = Object.create(WebGLRenderer.prototype) as WebGLRenderer;
+    renderer.getContext = vi
+      .fn<WebGLRenderer['getContext']>()
+      .mockReturnValue(Object.create(FakeWebGL2Context.prototype) as WebGL2RenderingContext);
+    const previousTarget = new WebGLRenderTarget(1, 1);
+    renderer.getRenderTarget = vi.fn(() => previousTarget);
+    const setTarget = (renderer.setRenderTarget = vi.fn<WebGLRenderer['setRenderTarget']>());
+    const render = (renderer.render = vi.fn<WebGLRenderer['render']>());
+    renderer.compileAsync = vi.fn<WebGLRenderer['compileAsync']>();
+    return { renderer, previousTarget, setTarget, render };
+  }
+
+  it('waits for compilation and reuses the program across all lava texture passes', async () => {
+    const { renderer, previousTarget, setTarget, render } = rendererFixture();
+    let finishCompilation!: () => void;
+    const compile = vi.spyOn(renderer, 'compileAsync').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishCompilation = () => resolve(new Scene());
+        }),
+    );
+    const passes: { material: RawShaderMaterial; mode: number; texel: number[] }[] = [];
+    render.mockImplementation((object) => {
+      if (!(object instanceof Scene)) throw new Error('Expected bake scene');
+      const mesh = object.children[0];
+      if (!(mesh instanceof Mesh) || !(mesh.material instanceof RawShaderMaterial)) {
+        throw new Error('Expected bake material');
+      }
+      passes.push({
+        material: mesh.material,
+        mode: mesh.material.uniforms['uMode'].value,
+        texel: [...mesh.material.uniforms['uTexel'].value],
+      });
+    });
+    const baking = bakePlanetTexturesAsync({
+      bodyId: 'lava-gpu',
+      surfaceArchetype: 'lava',
+      preset: NORMAL_PRESET,
+      renderer,
+    });
+    expect(compile).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(compile).toHaveBeenCalledOnce());
+    expect(render).not.toHaveBeenCalled();
+    finishCompilation();
+    const result = await baking;
+    expect(passes).toHaveLength(4);
+    expect(new Set(passes.map((pass) => pass.material)).size).toBe(1);
+    expect(new Set(passes.map((pass) => pass.mode)).size).toBe(4);
+    expect(passes.map((pass) => pass.texel)).toEqual([
+      [1 / 64, 1 / 32],
+      [1 / 64, 1 / 32],
+      [1 / 32, 1 / 16],
+      [1 / 32, 1 / 16],
+    ]);
+    expect(setTarget).toHaveBeenLastCalledWith(previousTarget);
+    expect(result.emissive).toBeDefined();
+    result.dispose();
+    previousTarget.dispose();
+  });
+
+  it('releases completed targets and restores the renderer if a later pass fails', () => {
+    const { renderer, previousTarget, setTarget, render } = rendererFixture();
+    const dispose = vi.spyOn(WebGLRenderTarget.prototype, 'dispose');
+    render
+      .mockImplementationOnce(() => {})
+      .mockImplementationOnce(() => {
+        throw new Error('GPU draw failed');
+      });
+    expect(() =>
+      bakePlanetTextures({
+        bodyId: 'failed-gpu',
+        preset: NORMAL_PRESET,
+        renderer,
+      }),
+    ).toThrow('GPU draw failed');
+    expect(dispose).toHaveBeenCalledTimes(2);
+    expect(setTarget).toHaveBeenLastCalledWith(previousTarget);
+    previousTarget.dispose();
+  });
 });
 
 describe('planet bake capability detection', () => {

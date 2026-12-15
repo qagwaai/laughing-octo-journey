@@ -471,6 +471,21 @@ describe('planet texture cache', () => {
     expect(cache.get(makeBody('alpha'), 'l0')).not.toBeNull();
   });
 
+  it('does not count discarded renderer work as pending after a scene change', () => {
+    const { cache, scheduler } = setup();
+    const first = gpuRenderer();
+    const next = gpuRenderer();
+
+    cache.requestMany([makeBody('alpha'), makeBody('beta')], 'l0', first);
+    expect(cache.pending()).toBe(2);
+    cache.request(makeBody('gamma'), 'l0', next);
+
+    expect(cache.pending()).toBe(1);
+    scheduler.flush();
+    expect(cache.pending()).toBe(0);
+    expect(cache.get(makeBody('gamma'), 'l0')).not.toBeNull();
+  });
+
   it('keeps CPU textures across a renderer change', () => {
     const { cache, scheduler, disposed, bake } = setup({ source: 'cpu' });
 

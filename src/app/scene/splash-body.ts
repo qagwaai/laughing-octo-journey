@@ -138,7 +138,7 @@ export async function createSplashBody(
 
   const appearance = resolveSplashAppearance(entry);
   if (!appearance.valid) throw new Error('Splash demo has no valid surface archetype.');
-  const bake = bakeSplashPlanet(quality, options.renderer, entry.id, appearance.input.surfaceArchetype);
+  const bake = await bakeSplashPlanet(quality, options.renderer, entry.id, appearance.input.surfaceArchetype);
   const mesh = createSplashPlanetMesh(bake.albedo, bake.normal, bake.material, bake.emissive);
   if (!proceduralSurfaceHasClouds(appearance.input.surfaceArchetype)) {
     mesh.name = entry.id;

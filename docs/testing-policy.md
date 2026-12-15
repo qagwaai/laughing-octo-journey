@@ -58,6 +58,24 @@ Add new tests only when one of the following is true:
 2. A new bug class was discovered.
 3. A high-risk refactor changed control flow, state merge logic, or contracts.
 
+Playwright retains traces on failure even when local retries are disabled. Use
+`npx playwright show-trace <trace.zip>` to distinguish fixture setup failures,
+blocked rendering, and failed application assertions before changing timeouts.
+Trace filmstrip screenshots are disabled to avoid continuous WebGL readbacks
+under software rendering; DOM snapshots, network evidence, and failure
+screenshots remain available.
+Splitter maximize/resize and keyboard tests use the supported static splash
+fallback. Drag tests retain WebGL to cover the real stats overlay hit target;
+procedural-rendering specs also continue to exercise real WebGL.
+
+The ship-exterior-flight-mode, flight-position-persistence, and
+viewer-controls-after-target specs use
+`e2e/fixtures/isolated-webgl-test.ts` to launch a fresh browser process for each
+test. Context-only isolation reproduced a flight-to-viewer JavaScript-loading
+stall; fresh processes passed the same sequence three times. The fixture keeps
+configured context options, failure artifacts, and video retention without
+changing the running app server or increasing test timeouts.
+
 ## PR Checklist
 
 For test-sensitive pull requests, verify:

@@ -269,6 +269,7 @@ export class PlanetTextureCache {
     for (const entry of this.queue) {
       this.queued.delete(entry.request.key);
     }
+    this.settledCount.update((count) => count + this.queue.length);
     this.queue.length = 0;
 
     // Previously failed bakes may simply have hit a dying context, so let the
