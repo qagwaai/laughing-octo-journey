@@ -7,6 +7,9 @@ updates:
     open-pull-requests-limit: 10
     versioning-strategy: increase
     groups:
+      angular:
+        patterns:
+          - '@angular/*'
       vitest:
         patterns:
           - 'vitest'
