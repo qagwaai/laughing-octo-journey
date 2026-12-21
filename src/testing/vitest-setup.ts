@@ -1,6 +1,25 @@
 import { setupTestBed } from '@analogjs/vitest-angular/setup-testbed';
 import '@analogjs/vitest-angular/setup-zone';
 import '@angular/compiler';
+import { vi } from 'vitest';
+
+vi.mock('socket.io-client', () => {
+  const socket = {
+    connected: false,
+    active: true,
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    emit: vi.fn(),
+    on: vi.fn(),
+    once: vi.fn(),
+    off: vi.fn(),
+  };
+
+  return {
+    io: vi.fn(() => socket),
+    Socket: class {},
+  };
+});
 
 // jsdom does not provide ResizeObserver; some components/libraries require it at runtime.
 if (typeof globalThis.ResizeObserver === 'undefined') {
