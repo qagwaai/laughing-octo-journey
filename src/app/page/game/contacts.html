@@ -1,0 +1,74 @@
+<div class="ops-page-container">
+  <app-guarded-left-menu
+    [playerName]="playerName()"
+    [joinCharacter]="joinCharacter()"
+    [disableNonLogout]="!joinCharacter()"
+    activeRoute="message-center"
+  ></app-guarded-left-menu>
+  <main class="page-main">
+    <header class="page-header">
+      <div>
+        <h1>{{ t.title }}</h1>
+        <p>{{ t.characterLabel }} {{ joinCharacter()?.characterName }}</p>
+      </div>
+      <app-character-ship-badge
+        [playerName]="playerName()"
+        [joinCharacter]="joinCharacter()"
+      ></app-character-ship-badge>
+    </header>
+    <app-message-center-nav activeSection="contacts"></app-message-center-nav>
+    <section class="ops-card" [attr.aria-label]="t.title" [attr.aria-busy]="loading() || loadingMore()">
+      <div class="contacts-controls">
+        <label>
+          <span>{{ t.searchLabel }}</span>
+          <input
+            #search
+            type="search"
+            [placeholder]="t.searchPlaceholder"
+            [value]="searchText()"
+            [disabled]="!joinCharacter()"
+            (input)="onSearchInput(search.value)"
+          />
+        </label>
+        <button type="button" (click)="refresh()" [disabled]="!joinCharacter()">{{ t.refresh }}</button>
+      </div>
+      @if (loading()) {
+      <p role="status" data-testid="contacts-loading">{{ t.loading }}</p>
+      } @else if (error()) {
+      <p role="alert" data-testid="contacts-error">{{ error() }}</p>
+      @if (needsLogin()) {
+      <button type="button" (click)="signIn()">{{ t.signIn }}</button>
+      } @else if (joinCharacter()) {
+      <button type="button" (click)="refresh()">{{ t.retry }}</button>
+      } } @else if (relationshipCount() === 0 && contacts().length === 0) {
+      <p role="status" data-testid="contacts-empty">{{ t.empty }}</p>
+      } @else if (total() === 0 && contacts().length === 0) {
+      <p role="status" data-testid="contacts-no-matches">{{ t.noMatches }}</p>
+      } @if (total() !== null && !loading() && !error()) {
+      <p role="status" data-testid="contacts-count">{{ countText() }}</p>
+      }
+      <ul [attr.aria-label]="t.listLabel" data-testid="contacts-list">
+        @for (contact of contacts(); track contact.npcId) {
+        <li [attr.data-npc-id]="contact.npcId">
+          <span>{{ contact.name }}</span>
+          @if (contact.status === 'unavailable') {
+          <span class="unavailable" [attr.title]="t.unavailableHint">{{ t.unavailable }}</span>
+          }
+        </li>
+        }
+      </ul>
+      @if (hasMore() && !needsLogin()) {
+      <button type="button" (click)="loadMore()" [disabled]="loading() || loadingMore()">
+        {{ loadingMore() ? t.loadingMore : moreError() ? t.retryMore : t.loadMore }}
+      </button>
+      } @if (moreError()) {
+      <p role="alert" data-testid="contacts-more-error">{{ moreError() }}</p>
+      @if (needsLogin()) {
+      <button type="button" (click)="signIn()">{{ t.signIn }}</button>
+      } } @if (pageShifted()) {
+      <p role="status">{{ t.pageChanged }}</p>
+      }
+      <p class="paging-hint">{{ t.refreshHint }}</p>
+    </section>
+  </main>
+</div>

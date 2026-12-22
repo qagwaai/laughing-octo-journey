@@ -1,0 +1,91 @@
+.ops-page-container {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  margin: 1rem;
+  padding: 1.25rem;
+  border: 1px solid rgba(140, 190, 255, 0.35);
+  border-radius: 12px;
+  background: rgba(20, 33, 56, 0.9);
+  color: #e8f2ff;
+}
+
+.page-main {
+  min-width: 0;
+}
+
+.page-header,
+.contacts-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ops-card {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid rgba(140, 190, 255, 0.25);
+  border-radius: 8px;
+  background: rgba(8, 20, 40, 0.7);
+}
+
+label {
+  display: grid;
+  flex: 1;
+  gap: 0.4rem;
+}
+
+input,
+button {
+  min-height: 2.5rem;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(140, 190, 255, 0.5);
+  border-radius: 6px;
+  background: #142138;
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #7ec1ff;
+  outline-offset: 3px;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+}
+
+li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid rgba(140, 190, 255, 0.2);
+  overflow-wrap: anywhere;
+}
+
+.unavailable,
+.paging-hint {
+  color: #b4cfff;
+}
+
+@media (max-width: 900px) {
+  .ops-page-container {
+    grid-template-columns: 1fr;
+  }
+}
