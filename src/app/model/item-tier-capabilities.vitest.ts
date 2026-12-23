@@ -2,12 +2,23 @@ import {
   clampSensorArrayTier,
   resolveSensorArrayCapabilities,
   resolveSensorArrayTargetLockHoldMs,
+  resolveShipScanner,
   resolveTractorBeamCapabilities,
   SENSOR_ARRAY_MAX_TIER,
   SENSOR_ARRAY_MIN_TIER,
 } from './item-tier-capabilities';
 
 describe('item-tier-capabilities model', () => {
+  it('requires an intact onboard array and ignores higher-tier damaged or deployed scanners', () => {
+    const damaged = { itemType: 'sensor-array', state: 'contained', damageStatus: 'damaged', tier: 20, destroyedAt: null } as const;
+    const deployed = { ...damaged, state: 'deployed', damageStatus: 'intact' } as const;
+    const destroyed = { ...damaged, damageStatus: 'intact', destroyedAt: '2026-12-22T11:00:00Z' } as const;
+    expect(resolveShipScanner([])).toBeNull();
+    expect(resolveShipScanner([damaged, deployed, destroyed])).toBeNull();
+    expect(resolveShipScanner([damaged, deployed, { ...damaged, tier: 1, damageStatus: 'intact' }]))
+      .toMatchObject({ tier: 1, detectionRangeKm: 100 });
+  });
+
   describe('clampSensorArrayTier', () => {
     it('clamps values below min to tier 1', () => {
       expect(clampSensorArrayTier(0)).toBe(SENSOR_ARRAY_MIN_TIER);

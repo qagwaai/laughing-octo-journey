@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ShipExteriorMissionGateState } from '../../mission/ship-exterior-mission';
+import { resolveShipAssetPath } from '../../model/catalog/ship-asset-catalog';
 import type { FloatingDebrisItem } from '../../model/floating-debris-item';
 import type { AsteroidKinematics } from '../../model/math/asteroid-kinematics';
+import { appLogger } from '../../services/logger';
 import { resolveDescriptorRenderProfile } from '../viewer/viewer-descriptor-selectors';
 import { buildDeterministicRockGeometry, resolveAsteroidGeometryDescriptor } from './asteroid-rock-geometry';
 import {
@@ -41,12 +43,6 @@ const STARFIELD_POINT_COUNT = 220;
 const STARFIELD_INNER_RADIUS = 10;
 const STARFIELD_RADIUS_SPREAD = 34;
 const ZERO_VECTOR = { x: 0, y: 0, z: 0 };
-const JAXS_SHIP_ASSET_PATH = 'models/Jaxs_Ship_texture.glb';
-const JAXS_SHIP_SCAN_ID = 'jaxs-ship';
-const JAXS_SHIP_DISPLAY_NAME = 'Jax Ship';
-const JAXS_SHIP_POSITION: [number, number, number] = [-9, 1.4, 5.5];
-const JAXS_SHIP_ROTATION: [number, number, number] = [0, -0.55, 0];
-const JAXS_SHIP_SCALE = 0.18;
 const DEBRIS_KM_TO_SCENE_UNITS = 0.4;
 const ROUTE_FEED_KM_TO_SCENE_UNITS = 0.32;
 const DEFAULT_FLIGHT_STATE: ShipSceneFlightState = {
@@ -74,15 +70,6 @@ const FLIGHT_CONFIG = {
 };
 const DEFAULT_ASTEROID_SAMPLES: ReadonlyArray<ShipSceneAsteroidSample> = [];
 const DEFAULT_SCANNABLE_DEBRIS_SAMPLES: ReadonlyArray<ShipSceneScannableDebrisSample> = [];
-const DEFAULT_SCANNABLE_SHIP_SAMPLES: ReadonlyArray<ShipSceneScannableShipSample> = [
-  {
-    id: JAXS_SHIP_SCAN_ID,
-    displayName: JAXS_SHIP_DISPLAY_NAME,
-    modelAssetPath: JAXS_SHIP_ASSET_PATH,
-    scanned: false,
-    scanProgress: 0,
-  },
-];
 const SCAN_RING_PHASE_WRAP_PERIOD = Math.PI * 20;
 
 function cloneAsteroidSample(sample: ShipSceneAsteroidSample): ShipSceneAsteroidSample {
@@ -167,7 +154,7 @@ function normalizeAsteroidState(state?: ShipSceneAsteroidState): ShipSceneAstero
 }
 
 function normalizeScannableShipState(state?: ShipSceneScannableShipState): ShipSceneScannableShipState {
-  const samples = (state?.samples ?? DEFAULT_SCANNABLE_SHIP_SAMPLES).map((sample) => cloneScannableShipSample(sample));
+  const samples = (state?.samples ?? []).map((sample) => cloneScannableShipSample(sample));
   const hoveredShipId = state?.hoveredShipId ?? null;
   const hoverStillExists = hoveredShipId ? samples.some((sample) => sample.id === hoveredShipId) : false;
   return {
@@ -533,7 +520,7 @@ export class ShipSceneContext {
   private asteroidOrbitElapsedSeconds = 0;
   private stationPulsePhase = 0;
   private gatePulsePhase = 0;
-  private shipLoadGeneration = 0;
+  private readonly flightReference = new THREE.Vector3();
   private readonly framePressureSampler = new FramePressureSampler();
   private lastFrameTimestamp = 0;
   private appliedAsteroidDetailCapMultiplier: AsteroidDetailCapMultiplier = 1;
@@ -688,6 +675,7 @@ export class ShipSceneContext {
       ...this.state,
       scannableShips: nextState,
     };
+    if (this.renderingState) this.syncEncounterShips(this.renderingState.shipGroup);
   }
 
   getHoveredScannableShipId(): string | null {
@@ -909,7 +897,7 @@ export class ShipSceneContext {
     const gateGroup = new THREE.Group();
     gateGroup.name = 'ship-scene-gate-group';
     const shipGroup = new THREE.Group();
-    shipGroup.name = 'ship-scene-jaxs-ship-group';
+    shipGroup.name = 'ship-scene-encounters';
     const worldRelativeGroup = new THREE.Group();
     worldRelativeGroup.name = 'ship-scene-world-relative-group';
     const pilotRig = new THREE.Group();
@@ -948,7 +936,6 @@ export class ShipSceneContext {
 
     this.ensureFlightController();
     this.syncFlightControllerToState();
-    void this.loadJaxsShip(shipGroup);
 
     return this.renderingState;
   }
@@ -1248,25 +1235,52 @@ export class ShipSceneContext {
     this.renderedFrameCount = 0;
   }
 
-  private async loadJaxsShip(shipGroup: THREE.Group): Promise<void> {
-    const generation = this.shipLoadGeneration + 1;
-    this.shipLoadGeneration = generation;
-
-    const gltf = await this.gltfLoader.loadAsync(JAXS_SHIP_ASSET_PATH);
-    if (!this.renderingState || this.shipLoadGeneration !== generation) {
-      return;
+  private syncEncounterShips(group: THREE.Group): void {
+    const samples = this.getScannableShipSamples();
+    for (const child of [...group.children]) {
+      if (child instanceof THREE.Group && !samples.some((sample) => sample.id === child.name && sample.encounter)) {
+        group.remove(child);
+        disposeShipGroup(child);
+      }
     }
+    for (const sample of samples) {
+      if (!sample.encounter) continue;
+      let node = group.children.find((child) => child.name === sample.id);
+      if (!node) {
+        const anchor = new THREE.Group();
+        anchor.name = sample.id;
+        anchor.userData['scannableShipId'] = sample.id;
+        group.add(anchor);
+        node = anchor;
+        const asset = resolveShipAssetPath(sample.encounter.model);
+        if (asset) {
+          void this.loadEncounterModel(anchor, asset);
+        } else {
+          anchor.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.24), new THREE.MeshStandardMaterial()));
+        }
+      }
+      // The parent already applies flight displacement, so use its fixed reference, not the moving ship.
+      const { x, y, z } = sample.encounter.spatial.positionKm;
+      node.position.set(x, y, z).sub(this.flightReference);
+    }
+  }
 
-    const shipScene = gltf.scene.clone(true);
-    shipScene.name = 'jaxs-ship';
-    shipScene.position.set(...JAXS_SHIP_POSITION);
-    shipScene.rotation.set(...JAXS_SHIP_ROTATION);
-    shipScene.scale.setScalar(JAXS_SHIP_SCALE);
-    shipScene.userData['scannableShipId'] = JAXS_SHIP_SCAN_ID;
-    shipScene.traverse((node) => {
-      node.userData['scannableShipId'] = JAXS_SHIP_SCAN_ID;
-    });
-    shipGroup.add(shipScene);
+  private async loadEncounterModel(anchor: THREE.Group, asset: string): Promise<void> {
+    try {
+      const { scene } = await this.gltfLoader.loadAsync(asset);
+      if (!anchor.parent || anchor.parent !== this.renderingState?.shipGroup) {
+        disposeShipGroup(scene);
+        return;
+      }
+      scene.rotation.y = -0.55;
+      scene.scale.setScalar(0.18);
+      scene.traverse((node) => {
+        node.userData['scannableShipId'] = anchor.name;
+      });
+      anchor.add(scene);
+    } catch (error) {
+      appLogger.error('Could not load encounter ship model.', error);
+    }
   }
 
   private syncScannableDebrisHoverScanShell(): void {
@@ -2312,10 +2326,10 @@ export class ShipSceneContext {
     controller.setFlightModeEnabled(true);
     controller.setFlightInvertY(flight.invertY);
     controller.setFlightMouseSensitivity(flight.mouseSensitivity);
-    controller.initializeCurrentLocationFromReference(
-      flight.currentLocationKm,
-      this.state.world?.shipPosition ?? flight.currentLocationKm,
-    );
+    const reference = this.state.world?.shipPosition ?? flight.currentLocationKm;
+    this.flightReference.set(reference.x, reference.y, reference.z);
+    controller.initializeCurrentLocationFromReference(flight.currentLocationKm, reference);
+    if (this.renderingState) this.syncEncounterShips(this.renderingState.shipGroup);
     controller.restoreOrientation(flight.orientation);
 
     if (!this.paused) {

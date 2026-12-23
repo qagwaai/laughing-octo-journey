@@ -19,6 +19,7 @@ const { MessageHandlerContext } = serverRequire('./src/handlers/message-handler-
 const { createSeedMarketPayload } = serverRequire('./src/handlers/context/context-bootstrap-service');
 const { materializeStationSnapshotAsync } = serverRequire('./src/handlers/context/orbital-math');
 const { buildSeededCelestialBodiesForSolarSystem } = serverRequire('./src/model/solar-system-celestial-seed');
+const { buildJaxSeed } = serverRequire('./src/model/captain-seed');
 const { sha256 } = serverRequire('./src/model/copper-vale-catalog-reconciliation');
 const { validateSeedComponents } = serverRequire('./src/db/service/seed-components-validation');
 const { validateSeedSchemas } = serverRequire('./src/db/service/seed-schema-validation');
@@ -207,7 +208,7 @@ if (attributionEnd < 0) throw new Error('Sol catalog attribution header is missi
 const componentValues = {
   nonSolDelivery: delivery,
   sol: { epoch: sol.epoch, bodies: sol.bodies, markets: sol.markets },
-  npcs: { owners: sol.owners, busts: sol.busts },
+  npcs: { owners: sol.owners, busts: [...sol.busts, buildJaxSeed(sol.epoch)] },
   copperValeSeed: copperVale.seed,
   copperValeDensity: copperVale.density,
   legacyMarkets,

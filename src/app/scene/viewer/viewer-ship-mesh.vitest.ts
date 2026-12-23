@@ -51,17 +51,20 @@ describe('viewer-ship-mesh', () => {
     expect(shipGltfResourceSpy).not.toHaveBeenCalled();
   });
 
-  it('renders ViewerShipMesh GLB path for Scavenger Pod models', () => {
+  it.each([
+    ['Scavenger Pod', 'models/ships/scavenger-pod.glb'],
+    ['Mining Skiff', 'models/Jaxs_Ship_texture.glb'],
+  ])('renders the registered Viewer mesh for %s', (model, path) => {
     shipGltfResourceSpy.mockClear();
 
     const fixture: ComponentFixture<ViewerShipMesh> = TestBed.createComponent(ViewerShipMesh);
-    fixture.componentRef.setInput('model', 'Scavenger Pod');
+    fixture.componentRef.setInput('model', model);
     fixture.detectChanges();
 
     expect(shipGltfResourceSpy).toHaveBeenCalled();
     const args = shipGltfResourceSpy.mock.calls.at(-1) as [() => { ship: string }, object];
     const resourceFactory = args[0];
 
-    expect(resourceFactory().ship).toBe('models/ships/scavenger-pod.glb');
+    expect(resourceFactory().ship).toBe(path);
   });
 });

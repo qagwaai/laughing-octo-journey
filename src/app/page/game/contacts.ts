@@ -6,14 +6,27 @@ import { MessageCenterNav } from '../../component/message-center-nav';
 import { locale } from '../../i18n/locale';
 import type { Contact, ContactListQuery, ContactListResult, ContactListSuccess } from '../../model/contact-list';
 import { ContactService } from '../../services/contact.service';
+import { FirstCallProgressService } from '../../services/first-call-progress.service';
+import { isLiveCallPhase, NpcCallService } from '../../services/npc-call.service';
 import { SessionService } from '../../services/session.service';
 import { SocketService } from '../../services/socket.service';
+import { fillText, formatDistanceKm, formatSignalDelay } from './call-format';
 
 export const CONTACTS_PAGE_SIZE = 10;
 export const CONTACTS_SEARCH_DEBOUNCE_MS = 300;
 const nameOrder = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 
-type ContactScope = Pick<ContactListQuery, 'playerName' | 'sessionKey' | 'characterId'>;
+type ContactScope = Pick<ContactListQuery, 'playerName' | 'sessionKey' | 'characterId' | 'shipId'>;
+
+function sameIdentity(left: ContactScope | null, right: ContactScope | null): boolean {
+  return left === right || !!left && !!right && left.playerName === right.playerName &&
+    left.characterId === right.characterId && left.sessionKey === right.sessionKey;
+}
+
+/** Call eligibility depends on the active ship, so a ship switch is a new scope. */
+function sameScope(left: ContactScope | null, right: ContactScope | null): boolean {
+  return sameIdentity(left, right) && left?.shipId === right?.shipId;
+}
 
 @Component({
   selector: 'app-contacts-page',
@@ -28,8 +41,18 @@ export default class ContactsPage implements OnDestroy {
   private readonly socket = inject(SocketService);
   private readonly service = inject(ContactService);
   private readonly router = inject(Router);
+  private readonly progress = inject(FirstCallProgressService);
+  private readonly calls = inject(NpcCallService);
   protected readonly playerName = computed(() => this.session.playerName() ?? '');
   protected readonly joinCharacter = this.session.activeCharacter;
+  private readonly scope = computed<ContactScope | null>(() => {
+    const playerName = this.session.playerName();
+    const characterId = this.session.activeCharacter()?.id;
+    const sessionKey = this.session.getSessionKey();
+    const shipId = this.session.activeShip()?.id;
+    if (!playerName || !characterId || !sessionKey) return null;
+    return shipId ? { playerName, characterId, sessionKey, shipId } : { playerName, characterId, sessionKey };
+  }, { equal: sameScope });
   protected readonly searchText = signal('');
   private readonly query = signal('');
   private readonly rows = signal<Contact[]>([]);
@@ -57,9 +80,11 @@ export default class ContactsPage implements OnDestroy {
     effect(() => {
       const scope = this.scope();
       const connected = this.socket.getIsConnected();
+      // Saved contacts and first-target progress change call eligibility.
+      this.progress.contactsRevision();
       untracked(() => {
         this.clearDebounce();
-        if (!this.sameScope(scope, this.previousScope)) {
+        if (!sameIdentity(scope, this.previousScope)) {
           this.searchText.set('');
           this.query.set('');
         } else {
@@ -110,20 +135,52 @@ export default class ContactsPage implements OnDestroy {
     void this.router.navigate([{ outlets: { left: ['login'] } }], { preserveFragment: true });
   }
 
-  private scope(): ContactScope | null {
-    const playerName = this.session.playerName();
-    const characterId = this.session.activeCharacter()?.id;
-    const sessionKey = this.session.getSessionKey();
-    return playerName && characterId && sessionKey ? { playerName, characterId, sessionKey } : null;
+  protected inCallWith(contact: Contact): boolean {
+    const call = this.calls.call();
+    return !!call && call.npcId === contact.npcId && isLiveCallPhase(call.phase);
   }
 
-  private sameScope(left: ContactScope | null, right: ContactScope | null): boolean {
-    return left === right || !!left && !!right && left.playerName === right.playerName &&
-      left.characterId === right.characterId && left.sessionKey === right.sessionKey;
+  /** Only Forge marks a contact callable; dial rechecks eligibility. */
+  protected canDial(contact: Contact): boolean {
+    return contact.callable && !this.calls.active() && this.socket.getIsConnected() && !!this.calls.currentScope();
+  }
+
+  protected callHint(contact: Contact): string | null {
+    if (!contact.callable) {
+      if (!contact.callReason) return null;
+      const reason = this.t.callReasons[contact.callReason];
+      return contact.callReason === 'out-of-range' ? `${reason} ${this.t.messagingForthcoming}` : reason;
+    }
+    if (this.inCallWith(contact)) return null;
+    if (!this.socket.getIsConnected()) return this.t.callOffline;
+    return this.calls.active() ? this.t.callBusy : null;
+  }
+
+  protected rangeText(contact: Contact): string | null {
+    if (contact.distanceKm === null || contact.oneWaySeconds === null) return null;
+    return fillText(this.t.callRange, {
+      distance: formatDistanceKm(contact.distanceKm),
+      oneWay: formatSignalDelay(contact.oneWaySeconds, locale.game.calls.delay),
+    });
+  }
+
+  protected videoCallLabel(contact: Contact): string {
+    return fillText(this.t.videoCallLabel, { name: contact.name });
+  }
+
+  protected videoCall(contact: Contact): void {
+    if (this.canDial(contact) && this.calls.dial({ npcId: contact.npcId, name: contact.name })) this.openCalls();
+  }
+
+  protected openCalls(): void {
+    void this.router.navigate([{ outlets: { left: ['message-center', 'calls'] } }], {
+      preserveFragment: true,
+      state: { playerName: this.playerName(), joinCharacter: this.joinCharacter() },
+    });
   }
 
   private matchesScope(scope: ContactScope | null): boolean {
-    return !!scope && this.sameScope(scope, this.scope());
+    return !!scope && sameScope(scope, this.scope());
   }
 
   private reload(scope = this.scope(), connected = this.socket.getIsConnected()): void {

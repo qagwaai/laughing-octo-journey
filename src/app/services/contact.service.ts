@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import {
+  CONTACT_CALL_REASONS,
   CONTACT_LIST_REQUEST_EVENT,
   CONTACT_LIST_RESPONSE_EVENT,
   type Contact,
@@ -8,12 +9,15 @@ import {
   type ContactListResponse,
   type ContactListResult,
 } from '../model/contact-list';
+import { CALL_RANGE_KM } from '../model/npc-call';
 import { responseRecord } from './auth-selection-response';
 import { appLogger } from './logger';
 import { createUuidCorrelationId } from './socket-correlation';
 import { SocketService } from './socket.service';
 
 export const CONTACT_LIST_TIMEOUT_MS = 15_000;
+
+const CONTACT_KEYS = ['npcId', 'name', 'status', 'saved', 'callable', 'callReason', 'distanceKm', 'oneWaySeconds'];
 
 function nonblank(value: unknown): value is string {
   return typeof value === 'string' && /\S/.test(value);
@@ -23,14 +27,28 @@ function count(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+function nullableMeasure(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0);
+}
+
 function validContact(value: unknown): value is Contact {
-  return responseRecord(value) && nonblank(value['npcId']) && nonblank(value['name']) &&
-    (value['status'] === 'available' || value['status'] === 'unavailable') &&
-    Object.keys(value).every((key) => ['npcId', 'name', 'status'].includes(key));
+  if (!responseRecord(value) || !nonblank(value['npcId']) || !nonblank(value['name']) ||
+      (value['status'] !== 'available' && value['status'] !== 'unavailable') || value['saved'] !== true ||
+      typeof value['callable'] !== 'boolean' || !nullableMeasure(value['distanceKm']) ||
+      !nullableMeasure(value['oneWaySeconds']) || !Object.keys(value).every((key) => CONTACT_KEYS.includes(key)) ||
+      !CONTACT_KEYS.every((key) => key in value)) return false;
+  if (value['callable']) {
+    return value['status'] === 'available' && value['callReason'] === null &&
+      value['distanceKm'] !== null && value['distanceKm'] <= CALL_RANGE_KM &&
+      value['oneWaySeconds'] !== null && value['oneWaySeconds'] <= 2;
+  }
+  return typeof value['callReason'] === 'string' &&
+    (CONTACT_CALL_REASONS as readonly string[]).includes(value['callReason']);
 }
 
 function validResponse(value: Record<string, unknown>, request: ContactListRequest): value is Record<string, unknown> & ContactListResponse {
   if (typeof value['message'] !== 'string' || value['playerName'] !== request.playerName ||
+      (value['shipId'] !== undefined && typeof value['shipId'] !== 'string') ||
       !Array.isArray(value['contacts']) || !value['contacts'].every(validContact) ||
       !count(value['relationshipCount']) || !count(value['total']) ||
       !count(value['offset']) || !count(value['limit']) || value['limit'] < 1 || value['limit'] > 500 ||

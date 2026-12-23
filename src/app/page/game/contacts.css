@@ -80,8 +80,38 @@ li {
 }
 
 .unavailable,
-.paging-hint {
+.paging-hint,
+.contact-range,
+.call-hint {
   color: #b4cfff;
+}
+
+.contact-summary,
+.contact-call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.contact-summary {
+  flex: 1 1 12rem;
+}
+
+.contact-call {
+  flex: 1 1 16rem;
+  justify-content: flex-end;
+}
+
+.call-hint {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: right;
+}
+
+.in-call {
+  color: #8affc1;
+  font-weight: 700;
 }
 
 @media (max-width: 900px) {

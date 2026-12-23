@@ -2,9 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CONTACT_LIST_RESPONSE_EVENT,
+  type Contact,
   type ContactListRequest,
   type ContactListSuccess,
 } from '../model/contact-list';
+import { CALL_RANGE_KM, LIGHT_SPEED_KM_S } from '../model/npc-call';
 import { CONTACT_LIST_TIMEOUT_MS, ContactService } from './contact.service';
 import { SocketService } from './socket.service';
 
@@ -13,11 +15,18 @@ describe('ContactService', () => {
   let requests: ContactListRequest[];
   let listeners: Set<(value: unknown) => void>;
   const query = { playerName: 'Pilot', sessionKey: 'session', characterId: 'a', offset: 0, limit: 10 };
+  const row = (patch: Record<string, unknown> = {}) => ({
+    npcId: 'npc-1', name: 'Elias', status: 'available', saved: true, callable: false, callReason: 'not-callable',
+    distanceKm: null, oneWaySeconds: null, ...patch,
+  }) as unknown as Contact;
+  const callableRow = (patch: Record<string, unknown> = {}) => row({
+    callable: true, callReason: null, distanceKm: 1200.5, oneWaySeconds: 1200.5 / LIGHT_SPEED_KM_S, ...patch,
+  });
   const reply = (request: ContactListRequest, patch: Record<string, unknown> = {}) => {
     const response: ContactListSuccess = {
       success: true, message: 'ok', playerName: request.playerName, characterId: request.characterId,
       correlationId: request.correlationId, requestIdentity: request.requestIdentity,
-      contacts: [{ npcId: 'npc-1', name: 'Elias', status: 'available' }],
+      contacts: [row()],
       relationshipCount: 1, total: 1, offset: request.offset ?? 0, limit: 10, hasMore: false,
     };
     for (const listener of [...listeners]) listener({ ...response, ...patch });
@@ -76,8 +85,20 @@ describe('ContactService', () => {
   it.each([
     { contacts: undefined },
     { contacts: [] },
-    { contacts: [{ npcId: '1', name: ' \t', status: 'available' }] },
-    { contacts: [{ npcId: '1', name: 'Name', status: 'other' }] },
+    { contacts: [row({ name: ' \t' })] },
+    { contacts: [row({ status: 'other' })] },
+    { contacts: [{ npcId: 'npc-1', name: 'Elias', status: 'available' }] },
+    { contacts: [row({ saved: false })] },
+    { contacts: [row({ extra: true })] },
+    { contacts: [row({ callReason: null })] },
+    { contacts: [row({ callReason: 'busy' })] },
+    { contacts: [row({ distanceKm: -1 })] },
+    { contacts: [callableRow({ callReason: 'out-of-range' })] },
+    { contacts: [callableRow({ status: 'unavailable' })] },
+    { contacts: [callableRow({ distanceKm: 599584.917 })] },
+    { contacts: [callableRow({ oneWaySeconds: 2.001 })] },
+    { contacts: [callableRow({ distanceKm: null, oneWaySeconds: null })] },
+    { shipId: 7 },
     { total: undefined },
     { relationshipCount: 0 },
     { limit: 0 },
@@ -103,8 +124,22 @@ describe('ContactService', () => {
     reply(requests[1], { contacts: [], relationshipCount: 2, total: 0 });
     expect(callback.mock.calls[1][0]).toMatchObject({ success: true, relationshipCount: 2, total: 0 });
     service.listContacts(query, callback);
-    reply(requests[2], { contacts: [{ npcId: '1', name: 'Latest name', status: 'unavailable' }] });
-    expect(callback.mock.calls[2][0].contacts[0]).toEqual({ npcId: '1', name: 'Latest name', status: 'unavailable' });
+    const unavailable = row({ npcId: '1', name: 'Latest name', status: 'unavailable', callReason: 'unavailable' });
+    reply(requests[2], { contacts: [unavailable] });
+    expect(callback.mock.calls[2][0].contacts[0]).toEqual(unavailable);
+  });
+
+  it('sends the active ship and accepts callable rows at the inclusive two light-second limit', () => {
+    const callback = vi.fn();
+    service.listContacts({ ...query, shipId: 'ship-1' }, callback);
+    expect(requests[0]).toMatchObject({ characterId: 'a', shipId: 'ship-1' });
+    const edge = callableRow({ npcId: 'npc-jax', name: 'Jax', distanceKm: CALL_RANGE_KM, oneWaySeconds: 2 });
+    const far = row({
+      npcId: 'npc-far', name: 'Far', callReason: 'out-of-range', distanceKm: 700_000, oneWaySeconds: 700_000 / LIGHT_SPEED_KM_S,
+    });
+    reply(requests[0], { shipId: 'ship-1', contacts: [edge, far], relationshipCount: 2, total: 2 });
+    expect(callback).toHaveBeenCalledOnce();
+    expect(callback.mock.calls[0][0]).toMatchObject({ success: true, contacts: [edge, far] });
   });
 
   it('accepts a correlated typed invalid-request with omitted character, without interpreting failure zeros', () => {

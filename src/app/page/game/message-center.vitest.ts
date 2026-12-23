@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterLink } from '@angular/router';
@@ -7,7 +8,11 @@ import { setActiveLocaleCode } from '../../i18n/locale';
 import { ContactService } from '../../services/contact.service';
 import { SessionService } from '../../services/session.service';
 import { SocketService } from '../../services/socket.service';
+import { CallsPanel } from './calls-panel';
 import MessageCenterPage from './message-center';
+
+@Component({ selector: 'app-calls-panel', template: '' })
+class CallsPanelStub {}
 
 describe('MessageCenterPage', () => {
   let harness: RouterTestingHarness;
@@ -38,6 +43,7 @@ describe('MessageCenterPage', () => {
         { provide: SocketService, useValue: { connect } },
       ],
     });
+    TestBed.overrideComponent(MessageCenterPage, { remove: { imports: [CallsPanel] }, add: { imports: [CallsPanelStub] } });
     session = TestBed.inject(SessionService);
     session.setSessionKey('mock-session');
     session.setPlayerName('Pilot');
@@ -51,14 +57,16 @@ describe('MessageCenterPage', () => {
     sessionStorage.clear();
   });
 
-  it('distinguishes real Contacts from forthcoming sections with links, not fabricated summaries or API reads', async () => {
+  it('distinguishes real Contacts and Calls from forthcoming sections with links, not fabricated summaries or API reads', async () => {
     await open();
     expect(text()).toContain('Character A');
-    expect(text()).toContain('Contacts is available now.');
+    expect(text()).toContain('Contacts and video calls are available now.');
     const cards = root().querySelectorAll('[data-testid="message-center-overview"] li');
     expect(cards).toHaveLength(5);
     expect(cards[0].textContent).toContain('Available: saved contacts');
-    for (const card of [...cards].slice(1)) expect(card.textContent).toContain('Coming soon - not yet available');
+    expect(cards[3].textContent).toContain('Available: video calls with saved contacts in range');
+    for (const card of [cards[1], cards[2], cards[4]]) expect(card.textContent).toContain('Coming soon - not yet available');
+    expect(cards[3].textContent).not.toContain('Coming soon');
     expect(root().querySelectorAll('[data-testid="message-center-overview"] a')).toHaveLength(5);
     expect(root().querySelector('app-message-center-nav [aria-current="page"]')?.textContent?.trim()).toBe('Overview');
     expect(root().querySelector('button[aria-current="page"]')?.getAttribute('aria-label')).toBe('Message Center');
@@ -69,7 +77,6 @@ describe('MessageCenterPage', () => {
   it.each([
     ['inbox', 'Inbox', 'No inbox data is loaded or shown.'],
     ['sent', 'Sent', 'No sent-message data is loaded or shown.'],
-    ['calls', 'Calls', 'Voice and video calls are not yet available.'],
     ['relays', 'Relays', 'No relay network, connectivity, or timing estimates are loaded or shown.'],
   ])('renders %s honestly without communication controls, counters or requests', async (section, heading, detail) => {
     await open(section);
@@ -82,6 +89,16 @@ describe('MessageCenterPage', () => {
     expect(root().querySelector('app-message-center-nav [aria-current="page"]')?.textContent?.trim()).toBe(heading);
     expect(listContacts).not.toHaveBeenCalled();
     expect(connect).not.toHaveBeenCalled();
+  });
+
+  it('renders Calls with the call panel instead of a coming-soon placeholder', async () => {
+    await open('calls');
+    expect(root().querySelector('h2')?.textContent).toBe('Calls');
+    expect(text()).toContain('Place simulated video calls to saved contacts within two light-seconds');
+    expect(root().querySelector('app-calls-panel')).not.toBeNull();
+    expect(root().querySelector('[data-testid="message-center-coming-soon"]')).toBeNull();
+    expect(root().querySelector('app-message-center-nav [aria-current="page"]')?.textContent?.trim()).toBe('Calls');
+    expect(listContacts).not.toHaveBeenCalled();
   });
 
   it('uses left-only section links with fragment preservation and current authoritative character context', async () => {
@@ -111,21 +128,23 @@ describe('MessageCenterPage', () => {
     expect(root().querySelector('app-message-center-nav a')).toBeNull();
     expect(root().querySelectorAll('app-message-center-nav [aria-disabled="true"]')).toHaveLength(6);
     expect(root().querySelector('[data-testid="message-center-coming-soon"]')).toBeNull();
+    expect(root().querySelector('app-calls-panel')).toBeNull();
     expect(root().querySelector('button[aria-label="Message Center"]')?.hasAttribute('disabled')).toBe(true);
     expect(listContacts).not.toHaveBeenCalled();
   });
 
-  it('localizes overview, section navigation, feature availability and future voice/video/relay descriptions', async () => {
+  it('localizes overview, section navigation, feature availability, calls and future relay descriptions', async () => {
     setActiveLocaleCode('it');
     await open();
     expect(text()).toContain('Centro messaggi');
     expect(text()).toContain('Panoramica');
     expect(text()).toContain('Disponibile: contatti salvati');
+    expect(text()).toContain('Disponibile: videochiamate con i contatti salvati in portata');
     expect(text()).toContain('In arrivo - non ancora disponibile');
-    expect(text()).toContain('Contatti e gia disponibile.');
+    expect(text()).toContain('Contatti e videochiamate sono gia disponibili.');
     await open('calls');
     expect(root().querySelector('h2')?.textContent).toBe('Chiamate');
-    expect(text()).toContain('Le chiamate vocali e video non sono ancora disponibili.');
+    expect(text()).toContain('Effettua videochiamate simulate ai contatti salvati entro due secondi luce');
     await open('relays');
     expect(root().querySelector('h2')?.textContent).toBe('Ripetitori');
     expect(text()).toContain('velocita della luce');

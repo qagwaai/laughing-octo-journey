@@ -246,10 +246,7 @@ describe('ShipSceneContext', () => {
     });
 
     expect(context.getHoveredScannableShipId()).toBeNull();
-    expect(context.getScannableShipSamples().map((sample) => sample.id)).toContain('jaxs-ship');
-
-    context.setHoveredScannableShipId('jaxs-ship');
-    expect(context.getHoveredScannableShipId()).toBe('jaxs-ship');
+    expect(context.getScannableShipSamples()).toEqual([]);
 
     context.setScannableShipSamples([
       {
@@ -261,6 +258,8 @@ describe('ShipSceneContext', () => {
       },
     ]);
 
+    context.setHoveredScannableShipId('jaxs-ship');
+    expect(context.getHoveredScannableShipId()).toBe('jaxs-ship');
     expect(context.getScannableShipSamples()).toEqual([
       {
         id: 'jaxs-ship',
@@ -270,6 +269,35 @@ describe('ShipSceneContext', () => {
         scanProgress: 100,
       },
     ]);
+  });
+
+  it('keeps a single fixed encounter offset while the ship flies, and removes it when the fleet changes', () => {
+    const context = new ShipSceneContext('pilot::char::ship', {
+      playerName: 'pilot', characterId: 'char', shipId: 'ship',
+    });
+    const group = new THREE.Group();
+    context['flightReference'].set(400000000, 10, 2);
+    const encounter = {
+      encounterId: 'enc-1', shipId: 'npc-ship', ownerType: 'npc-friendly', label: 'Unidentified ship',
+      model: 'Scout', tier: 1, distanceKm: 10.64, broadcast: null, saved: false,
+      spatial: { solarSystemId: 'sol', frame: 'barycentric', positionKm: { x: 399999991, y: 11.4, z: 7.5 }, epochMs: 1 },
+    } as const;
+    context.setScannableShipSamples([
+      { id: encounter.encounterId, displayName: encounter.label, encounter, scanned: false, scanProgress: 0 },
+    ]);
+    context['syncEncounterShips'](group);
+    const ship = group.children[0];
+    expect(ship.position.x).toBe(-9);
+    expect(ship.position.y).toBeCloseTo(1.4);
+    expect(ship.position.z).toBe(5.5);
+    context.setState({ world: { shipPosition: { x: 400000002, y: 10, z: 2 } } });
+    context['syncEncounterShips'](group);
+    expect(group.children).toHaveLength(1);
+    expect(group.children[0]).toBe(ship);
+    expect(ship.position.x).toBe(-9);
+    context.setScannableShipSamples([]);
+    context['syncEncounterShips'](group);
+    expect(group.children).toHaveLength(0);
   });
 
   it('tracks scannable debris samples and hover state in the ship-local context', () => {
@@ -314,6 +342,9 @@ describe('ShipSceneContext', () => {
     context.setAsteroidSamples([{ id: 'sample-alpha', scanned: false, scanProgress: 0, revealedMaterial: null }]);
     context.setHoveredAsteroidId('sample-alpha');
 
+    context.setScannableShipSamples([
+      { id: 'jaxs-ship', displayName: 'Unidentified mining ship', scanned: false, scanProgress: 0 },
+    ]);
     const shipNode = new THREE.Object3D();
     shipNode.userData['scannableShipId'] = 'jaxs-ship';
     const intersectObjects = vi

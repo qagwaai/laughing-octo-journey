@@ -124,7 +124,8 @@ export function createJoinedGameTest(config: JoinedGameFixtureConfig) {
           await ensureGameJoined(page, gameShell, joinedUrlPattern, config.joinButtonText);
         };
 
-        mock.reset();
+        // Re-registering gives each test fresh handler state. Resetting would also drop responses still
+        // queued for the joined page's in-flight bootstrap requests, so only reset when recovering.
         registerSessionHandlers(mock);
 
         const loginVisibleAtStart = await isLoginUiVisible();
@@ -132,6 +133,8 @@ export function createJoinedGameTest(config: JoinedGameFixtureConfig) {
         if (joinedUrlPattern.test(page.url()) && !loginVisibleAtStart) {
           return;
         }
+
+        mock.reset();
 
         let attempts = 0;
         while (!joinedUrlPattern.test(page.url()) && attempts < 4) {

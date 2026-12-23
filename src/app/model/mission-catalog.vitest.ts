@@ -107,11 +107,12 @@ describe('resolveVisibleMissions', () => {
     expect(visibleIds).not.toContain(MISSION_IDS.m01);
   });
 
-  it('should make M-01, SQ-02, SQ-03, and Local Survey Contract visible once first-target is completed', () => {
+  it('keeps M-01 locked after Cold Boot without blocking side missions', () => {
     const completed = new Set([MISSION_IDS.firstTarget]);
     const visible = resolveVisibleMissions(completed);
     const visibleIds = visible.map((m) => m.id);
-    expect(visibleIds).toContain(MISSION_IDS.m01);
+    expect(visibleIds).toContain(MISSION_IDS.jaxFirstCall);
+    expect(visibleIds).not.toContain(MISSION_IDS.m01);
     expect(visibleIds).toContain(MISSION_IDS.sq02);
     expect(visibleIds).toContain(MISSION_IDS.sq03);
     expect(visibleIds).toContain(MISSION_IDS.sqSystemSurvey01);
@@ -136,10 +137,13 @@ describe('resolveVisibleMissions', () => {
 });
 
 describe('resolveNewlyUnlockedMissionIds', () => {
-  it('should return M-01 when first-target is just completed', () => {
+  it('unlocks M-01 only after the first call', () => {
     const alreadyCompleted = new Set<string>([]);
     const unlocked = resolveNewlyUnlockedMissionIds(MISSION_IDS.firstTarget, alreadyCompleted);
-    expect(unlocked).toContain(MISSION_IDS.m01);
+    expect(unlocked).toContain(MISSION_IDS.jaxFirstCall);
+    expect(unlocked).not.toContain(MISSION_IDS.m01);
+    expect(resolveNewlyUnlockedMissionIds(MISSION_IDS.jaxFirstCall, new Set([MISSION_IDS.firstTarget])))
+      .toContain(MISSION_IDS.m01);
   });
 
   it('should return M-02 and SQ-01 when M-01 is just completed (with first-target also done)', () => {

@@ -80,6 +80,12 @@ export default class RepairRetrofitItemsPage {
   protected activeRepairKey = signal<string | null>(null);
   protected persistError = signal<string | null>(null);
   protected persistSuccess = signal<string | null>(null);
+  protected missionRepairRequired = computed(() =>
+    this.missionProgressFacade.isRepairRequired(this.missionId(), this.joinCharacter()?.id ?? ''),
+  );
+  protected canRetryMissionCompletion = computed(
+    () => this.missionRepairRequired() && this.damageProfile()?.overallStatus === 'intact',
+  );
   private isQueueingHullPatchKit = signal(false);
   private hullPatchKitPrintableItem: PrintableItemDefinition = resolvePrintableItemDefinition('hull-patch-kit')!;
 
@@ -718,6 +724,13 @@ export default class RepairRetrofitItemsPage {
         this.persistSuccess.set(`${asset.label} ${this.t.game.repairRetrofitItems.itemRepairedSuffix}`);
       },
     );
+  }
+
+  protected retryMissionCompletion(): void {
+    const characterId = this.joinCharacter()?.id?.trim() ?? '';
+    if (this.canRetryMissionCompletion() && characterId) {
+      this.advanceMissionGateOnRepair(characterId, 'ship');
+    }
   }
 
   private advanceMissionGateOnRepair(characterId: string, repairKind: string): void {

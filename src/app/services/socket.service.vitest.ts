@@ -1746,6 +1746,32 @@ describe('SocketService', () => {
   });
 
   describe('setupConnectionListeners', () => {
+    it('uses only the current socket welcome to enable AI dialogue', () => {
+      const listeners = new Map<string, (data: unknown) => void>();
+      replaceSocket({
+        on: (event: string, listener: (data: unknown) => void) => listeners.set(event, listener),
+        disconnect: vi.fn(),
+      });
+      service['setupConnectionListeners']();
+      const welcome = listeners.get('welcome')!;
+      expect(service.dialogueMode()).toBeNull();
+      welcome({ id: 'first', message: 'Connected', dialogueMode: 'ai-assisted' });
+      expect(service.dialogueMode()).toBe('ai-assisted');
+
+      listeners.get('disconnect')!('transport close');
+      expect(service.dialogueMode()).toBeNull();
+      welcome({ id: 'second', message: 'Connected', dialogueMode: 'authored-only' });
+      expect(service.dialogueMode()).toBe('authored-only');
+
+      const warning = vi.spyOn(console, 'warn');
+      welcome({ id: 'second', message: 'Connected', dialogueMode: 'unknown' });
+      expect(service.dialogueMode()).toBeNull();
+      expect(warning).toHaveBeenCalledWith('[socket-service] Missing or invalid dialogue mode in welcome');
+      service.disconnect();
+      welcome({ id: 'second', message: 'Connected', dialogueMode: 'ai-assisted' });
+      expect(service.dialogueMode()).toBeNull();
+    });
+
     it('should set isConnected to true on connect event', () => {
       const mockSocket = {
         connected: true,

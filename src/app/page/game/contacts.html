@@ -49,11 +49,33 @@
       }
       <ul [attr.aria-label]="t.listLabel" data-testid="contacts-list">
         @for (contact of contacts(); track contact.npcId) {
-        <li [attr.data-npc-id]="contact.npcId">
-          <span>{{ contact.name }}</span>
-          @if (contact.status === 'unavailable') {
-          <span class="unavailable" [attr.title]="t.unavailableHint">{{ t.unavailable }}</span>
-          }
+        <li [attr.data-npc-id]="contact.npcId" [attr.data-callable]="contact.callable">
+          <div class="contact-summary">
+            <span>{{ contact.name }}</span>
+            @if (contact.status === 'unavailable') {
+            <span class="unavailable" [attr.title]="t.unavailableHint">{{ t.unavailable }}</span>
+            } @if (rangeText(contact); as range) {
+            <span class="contact-range" data-testid="contact-range">{{ range }}</span>
+            }
+          </div>
+          <div class="contact-call">
+            @if (inCallWith(contact)) {
+            <span class="in-call" data-testid="contact-in-call">{{ t.inCall }}</span>
+            <button type="button" (click)="openCalls()" data-testid="contact-return-to-call">{{ t.returnToCall }}</button>
+            } @else {
+            <button
+              type="button"
+              [disabled]="!canDial(contact)"
+              [attr.aria-label]="videoCallLabel(contact)"
+              (click)="videoCall(contact)"
+              data-testid="contact-video-call"
+            >
+              {{ t.videoCall }}
+            </button>
+            } @if (callHint(contact); as hint) {
+            <p class="call-hint" data-testid="contact-call-hint">{{ hint }}</p>
+            }
+          </div>
         </li>
         }
       </ul>

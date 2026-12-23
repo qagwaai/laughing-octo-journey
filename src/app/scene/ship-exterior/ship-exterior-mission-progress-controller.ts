@@ -1,7 +1,9 @@
+import { locale } from '../../i18n/locale';
 import {
   clearMissionGatePendingRetry,
   evaluateMissionGateOnDebrisCollection,
   markMissionGateStepPendingRetry,
+  reopenMissionGateRepairStep,
   serializeMissionGateState,
   type ShipExteriorMissionDefinition,
   type ShipExteriorMissionGateState,
@@ -114,6 +116,14 @@ export class ShipExteriorMissionProgressController {
       status: this.deps.missionDefinition.resolveMissionStatusFromGateState(item.gateState),
       statusDetail: serializeMissionGateState(item.gateState),
     });
+
+    if (result === 'repair-required') {
+      const reopened = reopenMissionGateRepairStep(this.deps.missionDefinition, item.gateState, 'ship');
+      this.deps.setGateState(reopened);
+      this.deps.persistGateState(reopened);
+      this.deps.setLaunchToast(locale.game.repairRetrofit.missionRepairRequired, 'error', null);
+      return;
+    }
 
     if (result !== 'updated') {
       if (item.completedStepKey) {

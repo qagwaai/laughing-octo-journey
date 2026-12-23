@@ -13,14 +13,16 @@
 
 export const SHIP_ASSET_CATALOG = {
   'scavenger-pod': 'models/ships/scavenger-pod.glb',
+  'mining-skiff': 'models/Jaxs_Ship_texture.glb',
 } as const satisfies Record<string, string>;
 
 export type ShipAssetKey = keyof typeof SHIP_ASSET_CATALOG;
 
 /**
- * Returns the asset path for the given normalized model key (e.g. 'scavenger-pod'),
+ * Returns the asset path for a ship name or normalized model key (e.g. 'scavenger-pod'),
  * or null if no GLB has been registered for that model.
  */
 export function resolveShipAssetPath(modelKey: string): string | null {
-  return (SHIP_ASSET_CATALOG as Record<string, string>)[modelKey] ?? null;
+  const key = modelKey.trim().toLowerCase().replace(/\s+/g, '-');
+  return Object.hasOwn(SHIP_ASSET_CATALOG, key) ? SHIP_ASSET_CATALOG[key as ShipAssetKey] : null;
 }

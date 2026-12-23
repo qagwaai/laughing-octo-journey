@@ -37,11 +37,14 @@
               {{ t.sections[destination.id].title }}
             </a>
           </h3>
-          <p class="feature-availability">{{ destination.id === 'contacts' ? t.contactsAvailable : t.comingSoon }}</p>
+          <p class="feature-availability">{{ availability(destination.id) }}</p>
           <p>{{ t.sections[destination.id].description }}</p>
         </li>
         }
       </ul>
+      } @else if (section().id === 'calls') {
+      <p>{{ t.sections.calls.description }}</p>
+      <app-calls-panel></app-calls-panel>
       } @else {
       <div data-testid="message-center-coming-soon">
         <p class="feature-availability">{{ t.comingSoon }}</p>

@@ -2,7 +2,7 @@
   position: absolute;
   bottom: 12px;
   right: 12px;
-  width: 300px;
+  width: min(300px, calc(100% - 24px));
   background: rgba(8, 20, 35, 0.92);
   border: 1px solid rgba(82, 182, 220, 0.55);
   border-radius: 6px;
@@ -13,7 +13,23 @@
   backdrop-filter: blur(6px);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
   z-index: 10;
-  overflow: hidden;
+  max-height: calc(100% - 24px);
+  overflow: auto;
+}
+
+.scan-panel button {
+  border: 1px solid #5299b5;
+  border-radius: 4px;
+  background: #10334d;
+  color: #d9f7ff;
+  padding: 0.4rem 0.65rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.scan-panel button:is(:hover, :focus-visible) {
+  border-color: #7fffd4;
+  color: #fff;
 }
 
 .scan-panel__header {

@@ -241,6 +241,9 @@ export default class CharacterListPage implements OnDestroy {
       if (response.success) {
         this.characters.set(this.characters().filter((c) => c.id !== character.id));
         this.pendingDeleteCharacter.set(null);
+      } else if (response.reason === 'first-call-required') {
+        this.pendingDeleteCharacter.set(null);
+        this.errorMessage.set(this.t.character.list.errors.firstCallRequired);
       } else {
         this.errorMessage.set(response.message);
       }

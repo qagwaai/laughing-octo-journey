@@ -9,6 +9,7 @@ import {
   type MockSocketService,
 } from '../../../testing';
 import { serializeMissionGateState } from '../../mission/ship-exterior-mission';
+import { FirstCallProgressService } from '../../services/first-call-progress.service';
 import { SessionService } from '../../services/session.service';
 import { ShipExteriorMissionStateService } from '../../services/ship-exterior-mission-state.service';
 import { SocketService } from '../../services/socket.service';
@@ -125,8 +126,10 @@ describe('MissionBoardPage', () => {
     });
 
     expect(socketService.emittedEvents.length).toBe(0);
-    socketService.triggerOnceEvent('connect');
+    socketService.triggerEvent('connect', undefined);
     expect(socketService.emittedEvents[0].event).toBe(MISSION_LIST_REQUEST_EVENT);
+    socketService.triggerEvent('connect', undefined);
+    expect(socketService.emittedEvents[1].event).toBe(MISSION_LIST_REQUEST_EVENT);
   });
 
   it('should set validation error when playerName is missing', () => {
@@ -195,6 +198,8 @@ describe('MissionBoardPage', () => {
     socketService.triggerEvent(MISSION_LIST_RESPONSE_EVENT, {
       success: true,
       message: 'ok',
+      characterId: 'c-1',
+      playerName: 'Pioneer',
       correlationId: requestPayload.correlationId!,
       requestIdentity: requestPayload.requestIdentity!,
       missions: [
@@ -336,8 +341,38 @@ describe('MissionBoardPage', () => {
     const availableIds = component['availableCatalogMissions']().map((mission) => mission.id);
     const lockedIds = component['lockedCatalogMissions']().map((mission) => mission.id);
 
-    expect(availableIds).toContain('m-01');
+    expect(availableIds).not.toContain('m-01');
+    expect(availableIds).not.toContain('jax-first-call');
+    expect(lockedIds).toContain('m-01');
     expect(lockedIds).toContain('m-02');
+    component['firstCall'].set({ assigneeCharacterId: 'c-1', encounterId: 'enc-1', objective: 'completed' });
+    expect(component['availableCatalogMissions']().map((mission) => mission.id)).toContain('m-01');
+  });
+
+  it('refreshes the assigned first call from Forge and releases M-01 on answer', () => {
+    const { component, fixture } = setup({
+      socketService, sessionService, connected: true,
+      navigationState: { playerName: 'Pioneer', joinCharacter: { id: 'c-1', characterName: 'Nova' } },
+    });
+    const respond = (objective: 'call' | 'completed') => {
+      const { correlationId, requestIdentity } = socketService.emittedEvents.at(-1)!.data;
+      socketService.triggerEvent(MISSION_LIST_RESPONSE_EVENT, {
+        success: true, message: '', correlationId, requestIdentity, playerName: 'Pioneer', characterId: 'c-1',
+        missions: [
+          { missionId: 'first-target', status: 'completed' },
+          { missionId: 'jax-first-call', status: objective === 'call' ? 'active' : 'completed' },
+        ],
+        firstCall: { assigneeCharacterId: 'c-1', encounterId: 'enc-1', objective },
+      });
+      fixture.detectChanges();
+    };
+    respond('call');
+    expect(fixture.nativeElement.textContent).toContain('start a video call with Jax');
+    expect(component['availableCatalogMissions']().some((m) => m.id === 'm-01')).toBe(false);
+    TestBed.inject(FirstCallProgressService).notifyChanged();
+    expect(socketService.emittedEvents).toHaveLength(2);
+    respond('completed');
+    expect(component['availableCatalogMissions']().some((m) => m.id === 'm-01')).toBe(true);
   });
 
   it('maps canonical status for non-ship mission types', () => {

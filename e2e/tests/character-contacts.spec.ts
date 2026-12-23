@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Contact } from '../../src/app/model/contact-list';
+import { CHARACTER_LIST_DEFAULT_SHIP } from '../fixtures/character-list-scenario';
 import {
   CONTACT_CHARACTER_A,
   CONTACT_CHARACTER_B,
@@ -8,6 +9,7 @@ import {
   contactsResponse,
   joinContactsCharacter,
   openMessageCenterContacts,
+  savedContact,
   setupContactsTest,
   switchContactsCharacter,
 } from '../fixtures/contacts-scenario';
@@ -37,7 +39,7 @@ test('opens Message Center then Contacts by keyboard in pinned/mini rails while 
   await expect(page.getByRole('heading', { name: 'Contacts', exact: true })).toBeVisible();
   await expect(page.getByText('Back to game', { exact: true })).toHaveCount(0);
   await expect(contacts).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByTestId('contacts-list').locator('li')).toHaveText([
+  await expect(page.getByTestId('contacts-list').locator('li .contact-summary')).toHaveText([
     'Elias Fujimoto', 'Latest Sal Rosenwood Unavailable',
   ], { useInnerText: true });
   await expect(page.locator('app-contacts-page header')).toContainText('Pilot A');
@@ -61,9 +63,8 @@ test('opens Message Center then Contacts by keyboard in pinned/mini rails while 
 
 test('searches all saved contacts, retries load-more safely, and refreshes instead of fabricating empty results', async ({ page }) => {
   const controls = await setupContactsTest(page);
-  const entries: Contact[] = Array.from({ length: 12 }, (_, index) => ({
-    npcId: `npc-${index}`, name: `Contact ${String(index + 1).padStart(2, '0')}`, status: 'available',
-  }));
+  const entries: Contact[] = Array.from({ length: 12 }, (_, index) =>
+    savedContact(`npc-${index}`, `Contact ${String(index + 1).padStart(2, '0')}`));
   let failMore = true;
   controls.respondWith((request) => {
     if (request.offset && failMore) {
@@ -85,7 +86,7 @@ test('searches all saved contacts, retries load-more safely, and refreshes inste
   expect(controls.requests[2].offset).toBe(10);
   expect(controls.requests[1].correlationId).not.toBe(controls.requests[2].correlationId);
   await page.getByRole('searchbox', { name: 'Search contacts' }).fill('Contact 12');
-  await expect(rows).toHaveText(['Contact 12']);
+  await expect(rows.locator('.contact-summary')).toHaveText(['Contact 12']);
   await page.getByRole('searchbox', { name: 'Search contacts' }).fill('[no match]');
   await expect(page.getByTestId('contacts-no-matches')).toBeVisible();
   await expect(page.getByTestId('contacts-empty')).toHaveCount(0);
@@ -128,7 +129,7 @@ test('isolates A -> B -> A and discards late successes and invalid-session repli
   await expect.poll(() => controls.requests.length).toBe(4);
   const newA = controls.requests[3];
   expect(newA.correlationId).not.toBe(oldA.correlationId);
-  controls.mock.push('contact-list-response', contactsResponse(oldA, [{ npcId: 'stale', name: 'STALE', status: 'available' }]));
+  controls.mock.push('contact-list-response', contactsResponse(oldA, [savedContact('stale', 'STALE')]));
   controls.mock.push('contact-list-response', contactsResponse(newA, CONTACT_FIXTURE));
   await expect(page.getByTestId('contacts-list').locator('li')).toHaveCount(2);
   await expect(page.getByTestId('contacts-list')).not.toContainText('STALE');
@@ -142,7 +143,9 @@ test('localizes Italian states and keeps authoritative names intact across refre
   await expect(page.getByRole('heading', { name: 'Panoramica', exact: true })).toBeVisible();
   const sections = page.locator('app-message-center-nav');
   await sections.getByRole('link', { name: 'Chiamate', exact: true }).click();
-  await expect(page.getByTestId('message-center-coming-soon')).toContainText('Le chiamate vocali e video non sono ancora disponibili.');
+  await expect(page.getByTestId('message-center-coming-soon')).toHaveCount(0);
+  await expect(page.getByTestId('call-idle')).toContainText('Nessuna chiamata attiva.');
+  await expect(page.getByTestId('call-log-empty')).toHaveText('Nessuna chiamata finora.');
   await sections.getByRole('link', { name: 'Ripetitori', exact: true }).click();
   await expect(page.getByTestId('message-center-coming-soon')).toContainText('velocita della luce');
   expect(controls.requests).toHaveLength(0);
@@ -152,7 +155,7 @@ test('localizes Italian states and keeps authoritative names intact across refre
   await expect(page.getByTestId('contacts-list')).toContainText('Non disponibile');
   controls.respondWith((request) => ({
     ...contactsResponse(request, CONTACT_FIXTURE),
-    contacts: [{ npcId: 'blank', name: '   ', status: 'available' }],
+    contacts: [savedContact('blank', '   ')],
   }));
   await page.getByRole('button', { name: 'Aggiorna', exact: true }).click();
   await expect(page.getByTestId('contacts-error')).toContainText('dati dei contatti non validi');
@@ -167,7 +170,7 @@ test('localizes Italian states and keeps authoritative names intact across refre
   await expect(page.getByTestId('contacts-empty')).toHaveText('Questo personaggio non ha ancora contatti.');
 });
 
-test('navigates every forthcoming section honestly without fetching Contacts or fabricating communication state', async ({ page }) => {
+test('navigates forthcoming sections honestly and opens live Calls without fetching Contacts', async ({ page }) => {
   const controls = await setupContactsTest(page);
   await joinContactsCharacter(page, 'Pilot A');
   await navigateWithinSession(page, new URL(page.url()).pathname + '#message-center-check');
@@ -176,12 +179,12 @@ test('navigates every forthcoming section honestly without fetching Contacts or 
   const overview = page.getByTestId('message-center-overview');
   await expect(overview.locator('li')).toHaveCount(5);
   await expect(overview.locator('li').first()).toContainText('Available: saved contacts');
-  await expect(overview.getByText('Coming soon - not yet available', { exact: true })).toHaveCount(4);
+  await expect(overview.locator('li').nth(3)).toContainText('Available: video calls with saved contacts in range');
+  await expect(overview.getByText('Coming soon - not yet available', { exact: true })).toHaveCount(3);
   const sections = page.locator('app-message-center-nav');
   for (const [section, title, detail] of [
     ['inbox', 'Inbox', 'No inbox data is loaded or shown.'],
     ['sent', 'Sent', 'No sent-message data is loaded or shown.'],
-    ['calls', 'Calls', 'Voice and video calls are not yet available.'],
     ['relays', 'Relays', 'No relay network, connectivity, or timing estimates are loaded or shown.'],
   ]) {
     await overview.getByRole('link', { name: title, exact: true }).click();
@@ -199,6 +202,18 @@ test('navigates every forthcoming section honestly without fetching Contacts or 
     await sections.getByRole('link', { name: 'Overview', exact: true }).click();
     await expect(overview).toBeVisible();
   }
+  await overview.getByRole('link', { name: 'Calls', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Calls', exact: true })).toBeVisible();
+  await expect(page.getByTestId('message-center-coming-soon')).toHaveCount(0);
+  await expect(page.getByTestId('call-idle')).toContainText('No active call. Start a video call from a saved contact in Contacts.');
+  await expect(page.getByTestId('call-log-empty')).toHaveText('No calls yet.');
+  expect(new URL(page.url()).pathname).toBe(before.pathname.replace('left:game-main', 'left:message-center/calls'));
+  expect(new URL(page.url()).hash).toBe(before.hash);
+  expect(controls.callLogRequests.at(-1)).toMatchObject({
+    characterId: CONTACT_CHARACTER_A, shipId: CHARACTER_LIST_DEFAULT_SHIP.id, offset: 0, limit: 25,
+  });
+  expect(controls.requests).toHaveLength(0);
+  await sections.getByRole('link', { name: 'Overview', exact: true }).click();
   await overview.getByRole('link', { name: 'Contacts', exact: true }).click();
   await expect(page.getByTestId('contacts-list').locator('li')).toHaveCount(2);
   await expect.poll(() => controls.requests.length).toBe(1);
@@ -223,7 +238,7 @@ test('cancels Contacts when leaving for a placeholder and rejects late replies a
   await expect.poll(() => controls.requests.length).toBe(2);
   const current = controls.requests[1];
   expect(current.correlationId).not.toBe(old.correlationId);
-  controls.mock.push('contact-list-response', contactsResponse(old, [{ npcId: 'stale', name: 'STALE', status: 'available' }]));
+  controls.mock.push('contact-list-response', contactsResponse(old, [savedContact('stale', 'STALE')]));
   controls.mock.push('contact-list-response', contactsFailure(old, 'invalid-session'));
   controls.mock.push('contact-list-response', contactsResponse(current, CONTACT_FIXTURE));
   await expect(page.getByTestId('contacts-list').locator('li')).toHaveCount(2);

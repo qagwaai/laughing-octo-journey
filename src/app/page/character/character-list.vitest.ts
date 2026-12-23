@@ -796,6 +796,24 @@ describe('CharacterListPage', () => {
       expect(component['isDeleting']()).toBe(false);
     });
 
+    it('keeps the assignee and explains the mandatory call instead of displaying the server message', () => {
+      component.requestDeleteCharacter({ id: '1', characterName: 'Nova' } as any);
+      component.confirmDeleteCharacter();
+      const { correlationId, requestIdentity } = socketService.emittedEvents.at(-1)!.data;
+      socketService.triggerEvent(CHARACTER_DELETE_RESPONSE_EVENT, {
+        success: false,
+        message: 'Blocked',
+        reason: 'first-call-required',
+        correlationId,
+        requestIdentity,
+        playerName: 'Pioneer',
+        characterId: '1',
+      } satisfies CharacterDeleteResponse);
+      expect(component['errorMessage']()).toContain('Call Jax');
+      expect(component['characters']()).toHaveLength(2);
+      expect(component['pendingDeleteCharacter']()).toBeNull();
+    });
+
     it('should allow cancel after failed delete response', () => {
       component.requestDeleteCharacter({ id: '1', characterName: 'Nova' } as any);
       component.confirmDeleteCharacter();

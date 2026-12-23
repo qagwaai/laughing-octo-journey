@@ -40,6 +40,9 @@
       <p>{{ t.game.missionBoard.missionLoadingStatus }}</p>
       } @else if (missionListError()) {
       <p role="alert">{{ missionListError() }}</p>
+      <button type="button" class="lane-filter__button" (click)="loadMissionsForCharacter()">
+        {{ t.game.missionBoard.errors.retry }}
+      </button>
       } @else if (shouldRenderEmptyState()) {
       <p>{{ t.game.missionBoard.missionEmptyStatus }}</p>
       } @else { @if (shouldRenderLaneSection()) {

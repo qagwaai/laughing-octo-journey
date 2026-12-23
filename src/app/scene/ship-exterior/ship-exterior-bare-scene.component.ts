@@ -33,10 +33,9 @@ import {
   type ShipExteriorMissionGateState,
 } from '../../mission/ship-exterior-mission';
 import { DEFAULT_SOLAR_SYSTEM_ID } from '../../model/celestial-body-upsert';
-import {
-  resolveSensorArrayDetectionRangeKm,
-  resolveSensorArrayTargetLockHoldMs,
-} from '../../model/item-tier-capabilities';
+import type { ShipEncounter } from '../../model/encounter';
+import type { MissionListResponse } from '../../model/mission-list';
+import { resolveShipScanner } from '../../model/item-tier-capabilities';
 import type { ShipExteriorViewMissionContext } from '../../model/ship-exterior-view-context';
 import type {
   LaunchItemRequest,
@@ -50,6 +49,9 @@ import type { ShipItem } from '../../model/ship-item';
 import { ShipSummary } from '../../model/ship-list';
 import { ShipListByOwnerRequest } from '../../model/ship-list-by-owner';
 import { FloatingDebrisStateService } from '../../services/floating-debris-state.service';
+import { EncounterService } from '../../services/encounter.service';
+import { FirstCallProgressService } from '../../services/first-call-progress.service';
+import { MissionBoardService } from '../../services/mission-board.service';
 import { appLogger } from '../../services/logger';
 import { MarketService } from '../../services/market.service';
 import { MissionProgressFacade } from '../../services/mission-progression-facade.service';
@@ -159,6 +161,9 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     if (!this.sessionService.activeShip()?.id?.trim()) {
       return { title: this.emptyStateText.noShipTitle, detail: this.emptyStateText.noShipDetail };
     }
+    if (!this.scanner()) {
+      return { title: this.emptyStateText.sensorsUnavailableTitle, detail: this.emptyStateText.scannerRequired };
+    }
 
     const localBodies = this.localBodiesState();
     if (this.localBodiesContextKey !== this.activeContextKey()) {
@@ -175,7 +180,8 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
       return null;
     }
 
-    const hasContacts = (this.registry.getActiveContext()?.getAsteroidSamples().length ?? 0) > 0;
+    const hasContacts = (this.registry.getActiveContext()?.getAsteroidSamples().length ?? 0) > 0 ||
+      this.localEncounters().length > 0;
     return hasContacts
       ? null
       : { title: this.emptyStateText.noContactsTitle, detail: this.emptyStateText.noContactsDetail };
@@ -183,6 +189,19 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
   private readonly router = inject(Router);
   private readonly navigationStateReader = inject(NavigationStateReader);
   private readonly sessionService = inject(SessionService);
+  protected readonly scanner = computed(() => resolveShipScanner(this.sessionService.activeShip()?.inventory), {
+    equal: (a, b) => a?.tier === b?.tier,
+  });
+  protected readonly discovery = inject(EncounterService);
+  protected readonly encounterText = locale.shipExterior.encounter;
+  private readonly missionBoard = inject(MissionBoardService);
+  private readonly firstCallProgress = inject(FirstCallProgressService);
+  private readonly firstCall = signal<MissionListResponse['firstCall']>(undefined);
+  protected readonly pinnedShip = signal<string | null>(null);
+  protected readonly scanningShip = signal<string | null>(null);
+  private readonly activeSystemId = computed(() => this.sessionService.activeShip()?.spatial?.solarSystemId);
+  protected readonly localEncounters = computed(() =>
+    this.discovery.encounters().filter((entry) => entry.spatial.solarSystemId === this.activeSystemId()));
   private readonly shipService = inject(ShipService);
   private readonly marketService = inject(MarketService);
   private readonly socketService = inject(SocketService);
@@ -323,6 +342,11 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
       return null;
     }
 
+    const pinnedId = this.pinnedShip();
+    if (pinnedId) {
+      const ship = active.getScannableShipSamples().find((sample) => sample.id === pinnedId);
+      if (ship) return { kind: 'ship', sample: ship };
+    }
     const hoveredId = active.getHoveredAsteroidId();
     if (hoveredId) {
       const sample = active.getAsteroidSamples().find((s) => s.id === hoveredId);
@@ -339,17 +363,17 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
       }
     }
 
-    const hoveredShipId = active.getHoveredScannableShipId();
-    if (!hoveredShipId) {
-      return null;
-    }
-    const hoveredShip = active.getScannableShipSamples().find((sample) => sample.id === hoveredShipId);
-    return hoveredShip?.scanned ? { kind: 'ship', sample: hoveredShip } : null;
+    return null;
   });
   readonly floatingDebrisItems = computed(() => this.floatingDebrisStateService.items());
   readonly objectiveMessage = computed(() => {
     this.missionRevision();
     this.activeContextKey();
+    const firstCall = this.firstCall();
+    if (firstCall && firstCall.assigneeCharacterId === this.sessionService.activeCharacter()?.id &&
+        (firstCall.objective !== 'completed' || this.usesScriptedSeeding())) {
+      return locale.game.missionBoard.firstCall[firstCall.objective];
+    }
     return (
       this.getActiveMissionGateState()?.activeObjectiveText ?? 'Mission objectives complete. Await further directives.'
     );
@@ -409,7 +433,7 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     getLaunchSeedHint: () => null,
     updateTargetingCapabilityFromShipList: () => undefined,
     emitColdBootAsteroidSeedIntent: () => appLogger.warn('Ignoring obsolete client asteroid seed intent.'),
-    getDetectionRangeKm: () => this.resolveDetectionRangeKm(),
+    getDetectionRangeKm: () => this.scanner()?.detectionRangeKm ?? 0,
     emitLocalCelestialBodies: (result) => {
       const shipId = this.sessionService.activeShip()?.id?.trim();
       this.localBodiesContextKey = shipId ? buildShipSceneContextKey({
@@ -606,6 +630,75 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
   });
 
   // CHANGE ANCHOR: lifecycle and bootstrap wiring
+  private readonly syncFirstCall = effect((cleanup) => {
+    const sessionKey = this.sessionService.getSessionKey();
+    const characterId = this.sessionService.activeCharacter()?.id;
+    const playerName = this.sessionService.getPlayerName();
+    this.firstCall.set(undefined);
+    if (!this.socketService.getIsConnected() || !sessionKey || !characterId || !playerName) return;
+    let unsubscribe: (() => void) | undefined;
+    const refresh = () => {
+      unsubscribe?.();
+      unsubscribe = this.missionBoard.listMissions({ sessionKey, playerName, characterId }, (response) => {
+        if (response.success && response.characterId === characterId && response.playerName === playerName) {
+          this.firstCall.set(response.firstCall);
+        } else {
+          appLogger.warn('[encounter] Failed to refresh first call objective.');
+        }
+      });
+    };
+    refresh();
+    const subscription = this.firstCallProgress.changes.subscribe(refresh);
+    cleanup(() => {
+      unsubscribe?.();
+      subscription.unsubscribe();
+    });
+  });
+
+  private readonly syncEncounterSamples = effect(() => {
+    const key = this.activeContextKey();
+    const entries = this.localEncounters();
+    const active = this.registry.getActiveContext();
+    if (!active || active.contextKey !== key) return;
+    active.setScannableShipSamples(entries.map((encounter) => ({
+      id: encounter.encounterId,
+      displayName: encounter.broadcast?.shipName ?? encounter.label,
+      scanned: !!encounter.broadcast,
+      scanProgress: encounter.broadcast ? 100 : 0,
+      encounter,
+    })));
+    const pinned = untracked(this.pinnedShip);
+    if (!entries.some((item) => item.encounterId === pinned)) this.pinnedShip.set(null);
+    this.bumpAsteroidRevision();
+  });
+
+  private readonly manualScan = effect((cleanup) => {
+    const id = this.scanningShip();
+    const key = this.activeContextKey();
+    const duration = this.scanner()?.scanDurationMs;
+    if (!duration) {
+      this.clearHoverScanTimer();
+      this.clearTestTargetHoldTimer();
+    }
+    if (!key || !duration || !id || !this.localEncounters().some((item) => item.encounterId === id)) {
+      this.scanningShip.set(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      this.scanningShip.set(null);
+      this.forceCompleteShipScanInContext(key, id);
+    }, duration);
+    cleanup(() => window.clearTimeout(timer));
+  });
+
+  protected selectEncounter(entry: ShipEncounter): void {
+    if (entry.broadcast) {
+      this.pinnedShip.set(entry.encounterId);
+    } else if (this.scanner()) {
+      this.scanningShip.set(entry.encounterId);
+    }
+  }
+
   ngOnInit(): void {
     this.resolveNavigationIdentity();
     this.bootstrapContexts();
@@ -652,6 +745,8 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
   activateContext(contextKey: string): boolean {
     if (contextKey !== this.activeContextKey()) {
       this.releasePilotInput();
+      this.scanningShip.set(null);
+      this.pinnedShip.set(null);
     }
     const activated = this.registry.activate(contextKey);
     if (!activated) {
@@ -734,25 +829,39 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
 
   selectFirstScannedIronTargetForTest(): void {
     const active = this.registry.getActiveContext();
-    if (!active) {
+    if (!this.showDebugButton || !active || !this.scanner()) {
       return;
     }
 
+    this.clearScanIronToast();
+    const contextKey = active.contextKey;
     const samples = active.getAsteroidSamples();
-    const sample = samples.find(
-      (candidate) => candidate.scanned && candidate.revealedMaterial?.material?.toLowerCase() === 'iron',
-    );
-
-    if (sample) {
-      active.setTargetedAsteroidId(sample.id);
-      this.bumpRuntimeRevision();
+    const isIron = (sample: ShipSceneAsteroidSample) => sample.revealedMaterial?.material?.toLowerCase() === 'iron';
+    const scannedIron = samples.find((sample) => sample.scanned && isIron(sample));
+    if (scannedIron) {
+      this.forceTargetAsteroidInContext(contextKey, scannedIron.id);
       return;
     }
 
-    const first = samples[0];
-    if (first) {
-      active.setTargetedAsteroidId(first.id);
-      this.bumpRuntimeRevision();
+    // Debug shortcut: Forge's composition only chooses which body to scan; nothing is revealed,
+    // targeted or unlocked until target-scan succeeds through the normal authoritative path.
+    const unscannedIron = samples.find((sample) => !sample.scanned && !!sample.serverCelestialBodyId && isIron(sample));
+    if (!unscannedIron) {
+      this.activeLaunchToast.set({ message: this.encounterText.scanIron, tone: 'error', seed: null });
+      return;
+    }
+
+    const targetAtRequest = active.getTargetedAsteroidId();
+    this.completeAsteroidScanInContext(contextKey, unscannedIron.id, () => {
+      this.clearScanIronToast();
+      if (active.getTargetedAsteroidId() !== targetAtRequest) return;
+      this.forceTargetAsteroidInContext(contextKey, unscannedIron.id);
+    });
+  }
+
+  private clearScanIronToast(): void {
+    if (this.activeLaunchToast()?.message === this.encounterText.scanIron) {
+      this.activeLaunchToast.set(null);
     }
   }
 
@@ -925,6 +1034,11 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     }
 
     if (event.button === 0) {
+      const hovered = active.getHoveredScannableShipId();
+      if (hovered && active.getScannableShipSamples().some((sample) => sample.id === hovered && sample.scanned)) {
+        this.pinnedShip.set(hovered);
+        return;
+      }
       this.syncPointerLockForActiveContext(true);
     }
   }
@@ -1491,7 +1605,7 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
 
   // CHANGE ANCHOR: hover-to-scan synchronization
   private syncHoverScanFromHover(contextKey: string | null, hoveredTarget: ShipSceneHoverScanTarget | null): void {
-    if (!contextKey) {
+    if (!contextKey || !this.scanner()) {
       this.clearHoverScanTimer();
       this.clearTestTargetHoldTimer();
       return;
@@ -1539,9 +1653,10 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
       return false;
     }
 
-    if (!this.hasActiveSensorArrayCapability()) {
+    const scanner = this.scanner();
+    if (!scanner) {
       this.activeLaunchToast.set({
-        message: 'Target lock unavailable: the active ship requires a sensor array.',
+        message: this.emptyStateText.scannerRequired,
         tone: 'error',
         seed: null,
       });
@@ -1553,14 +1668,14 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     this.testTargetHoldCandidateId.set(sampleId);
     this.testTargetHoldContextKey.set(active.contextKey);
     active.setTargetHoldCandidateId(sampleId);
-    const holdMs = this.resolveTargetLockHoldMs();
+    const holdMs = scanner.scanDurationMs;
 
     this.sessionController.beginTargetHold(
       sampleId,
       () => {
         const contextKey = this.testTargetHoldContextKey();
 
-        if (contextKey) {
+        if (contextKey && this.scanner()) {
           this.forceTargetAsteroidInContext(contextKey, sampleId);
         }
         this.clearTestTargetHoldTimer();
@@ -1592,42 +1707,6 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     this.testTargetHoldContextKey.set(null);
   }
 
-  private hasActiveSensorArrayCapability(): boolean {
-    const activeShip = this.sessionService.activeShip();
-    return (activeShip?.inventory ?? []).some((item) => item.itemType === 'sensor-array');
-  }
-
-  private resolveTargetLockHoldMs(): number {
-    const activeShip = this.sessionService.activeShip();
-    const sensorTier = this.resolveActiveSensorArrayTier(activeShip?.inventory ?? []);
-    return resolveSensorArrayTargetLockHoldMs(sensorTier);
-  }
-
-  private resolveActiveSensorArrayTier(inventory: readonly ShipItem[]): number {
-    let resolvedTier = 1;
-    for (const item of inventory) {
-      if (item.itemType !== 'sensor-array') {
-        continue;
-      }
-
-      const tier = Number.isFinite(item.tier) && item.tier ? Math.trunc(item.tier) : 1;
-      if (tier > resolvedTier) {
-        resolvedTier = tier;
-      }
-    }
-
-    return resolvedTier;
-  }
-
-  /**
-   * Sensor-array tier drives how far the local celestial body sweep reaches.
-   * Ships without a sensor array fall back to the tier 1 range.
-   */
-  private resolveDetectionRangeKm(): number {
-    const inventory = this.sessionService.activeShip()?.inventory ?? [];
-    return resolveSensorArrayDetectionRangeKm(this.resolveActiveSensorArrayTier(inventory));
-  }
-
   /**
    * Renders the backend local-body sweep into the active scene context. Contacts are
    * rendered verbatim: an empty or unavailable sweep clears the field rather than
@@ -1650,7 +1729,7 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
   }
 
   private resolveHoverScanHoldMs(): number {
-    return 10_000;
+    return this.scanner()?.scanDurationMs ?? 0;
   }
 
   private createInitialMissionGateStateForTestApi(
@@ -1819,12 +1898,6 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     buildMissionStateContext: (state) => this.buildMissionStateContext(state),
     getSessionKey: () => this.sessionService.getSessionKey() ?? '',
     advanceScanThroughFacade: (context, sample) => this.missionProgressFacade.advanceScan(context, sample),
-    persistScanComplete: (sample) =>
-      this.asteroidPersistenceService.persistScanComplete(sample, {
-        playerName: this.navigationPlayerName(),
-        characterId: this.navigationCharacterId(),
-        sessionKey: this.sessionService.getSessionKey() ?? undefined,
-      }),
     onRuntimeChanged: () => this.bumpRuntimeRevision(),
     onMissionChanged: () => this.bumpMissionRevision(),
   });
@@ -1833,8 +1906,22 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
     return this.asteroidScanRevealController.forceCompleteIronScan(sampleId);
   }
 
-  private completeAsteroidScanInContext(contextKey: string, sampleId: string): ShipExteriorMissionGateState | null {
-    return this.asteroidScanRevealController.completeScanInContext(contextKey, sampleId);
+  private completeAsteroidScanInContext(contextKey: string, sampleId: string, onRevealed?: () => void): void {
+    if (!this.scanner() || this.activeContextKey() !== contextKey) return;
+    const context = this.registry.getContext(contextKey);
+    const bodyId = context?.getAsteroidSamples().find((sample) => sample.id === sampleId)?.serverCelestialBodyId;
+    if (!bodyId) {
+      appLogger.warn('[encounter] Cannot scan an asteroid without a server body ID.');
+      this.discovery.error.set(this.encounterText.unavailable);
+      return;
+    }
+    this.discovery.scan('asteroid', bodyId, () => {
+      if (this.destroyRef.destroyed || this.activeContextKey() !== contextKey || !this.scanner()) return;
+      if (!context?.getAsteroidSamples().some((sample) => sample.id === sampleId && sample.serverCelestialBodyId === bodyId)) return;
+      this.pinnedShip.set(null);
+      this.asteroidScanRevealController.completeScanInContext(contextKey, sampleId);
+      if (context?.getAsteroidSamples().some((sample) => sample.id === sampleId && sample.scanned)) onRevealed?.();
+    });
   }
 
   private forceCompleteShipScan(sampleId?: string): boolean {
@@ -1847,6 +1934,7 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
   }
 
   private forceCompleteShipScanInContext(contextKey: string, sampleId: string): boolean {
+    if (!this.scanner() || this.activeContextKey() !== contextKey) return false;
     const context = this.registry.getContext(contextKey);
     if (!context) {
       return false;
@@ -1860,18 +1948,11 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
       return false;
     }
 
-    const nextSamples = samples.map((sample) =>
-      sample.id === targetSample.id
-        ? {
-            ...sample,
-            scanned: true,
-            scanProgress: 100,
-          }
-        : sample,
-    );
-    context.setScannableShipSamples(nextSamples);
-    this.bumpRuntimeRevision();
-    return true;
+    return this.discovery.scan('ship', targetSample.id, () => {
+      if (this.destroyRef.destroyed || this.activeContextKey() !== contextKey) return;
+      this.scanningShip.set(null);
+      this.pinnedShip.set(targetSample.id);
+    });
   }
 
   private forceCompleteDebrisScan(sampleId?: string): boolean {
@@ -1884,6 +1965,7 @@ export default class ShipExteriorBareSceneComponent implements OnInit, AfterView
   }
 
   private forceCompleteDebrisScanInContext(contextKey: string, sampleId: string): boolean {
+    if (!this.scanner() || this.activeContextKey() !== contextKey) return false;
     const context = this.registry.getContext(contextKey);
     if (!context) {
       return false;

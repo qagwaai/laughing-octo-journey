@@ -10,7 +10,7 @@ describe('AsteroidScanDetailPanel', () => {
     return TestBed.createComponent(AsteroidScanDetailPanel);
   }
 
-  it('renders ship scan details and keeps asteroid-only values null for ship samples', async () => {
+  it('offers no contact or asset path when a scan returns no broadcast', async () => {
     const fixture = await createFixture();
     const component = fixture.componentInstance;
 
@@ -18,7 +18,8 @@ describe('AsteroidScanDetailPanel', () => {
       kind: 'ship',
       sample: {
         id: 'jaxs-ship',
-        displayName: 'Jax Ship',
+        displayName: 'Unidentified mining ship',
+        encounter: { broadcast: null },
         modelAssetPath: 'models/Jaxs_Ship_texture.glb',
         scanned: true,
         scanProgress: 100,
@@ -28,18 +29,17 @@ describe('AsteroidScanDetailPanel', () => {
 
     expect((component as any).isAsteroidSample()).toBe(false);
     expect((component as any).objectLine()).toBe('SHIP');
-    expect((component as any).shipDesignationLine()).toBe('Jax Ship');
-    expect((component as any).profileLine()).toBe('models/Jaxs_Ship_texture.glb');
+    expect((component as any).shipDesignationLine()).toBe('Unidentified mining ship');
     expect((component as any).materialLine()).toBeNull();
     expect((component as any).rarityLine()).toBeNull();
     expect((component as any).hasKinematics()).toBe(false);
     expect((component as any).hasLocation()).toBe(false);
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('OBJECT');
-    expect(text).toContain('SHIP');
-    expect(text).toContain('DESIGNATION');
-    expect(text).toContain('MODEL');
+    expect(text).toContain('No transponder signal');
+    expect(text).not.toContain('Add to Contacts');
+    expect(text).not.toContain('.glb');
+    expect(text).not.toContain('jaxs-ship');
     expect(text).not.toContain('MATERIAL');
   });
 

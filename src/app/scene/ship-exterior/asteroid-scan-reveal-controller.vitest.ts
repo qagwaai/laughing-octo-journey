@@ -89,7 +89,6 @@ function createHarness(options: {
     options.gateState === undefined ? makeGateState() : options.gateState,
   );
   const advanceScanThroughFacade = vi.fn().mockReturnValue(null);
-  const persistScanComplete = vi.fn();
   const onRuntimeChanged = vi.fn();
   const onMissionChanged = vi.fn();
   const ensureMissionGateState = vi.fn();
@@ -110,7 +109,6 @@ function createHarness(options: {
           },
     getSessionKey: () => 'session-1',
     advanceScanThroughFacade,
-    persistScanComplete,
     onRuntimeChanged,
     onMissionChanged,
   });
@@ -119,7 +117,6 @@ function createHarness(options: {
     controller,
     context,
     advanceScanThroughFacade,
-    persistScanComplete,
     onRuntimeChanged,
     onMissionChanged,
     ensureMissionGateState,
@@ -200,15 +197,13 @@ describe('AsteroidScanRevealController', () => {
       expect(untouched?.scanProgress).toBe(0);
     });
 
-    it('clears the target hold candidate and notifies runtime and persistence', () => {
+    it('clears the target hold candidate and notifies the runtime', () => {
       const harness = createHarness({ samples: [makeSample()] });
 
       harness.controller.completeScanInContext(CONTEXT_KEY, 'sample-1');
 
       expect(harness.context.targetHoldCandidateId).toBeNull();
       expect(harness.onRuntimeChanged).toHaveBeenCalledTimes(1);
-      expect(harness.persistScanComplete).toHaveBeenCalledTimes(1);
-      expect(harness.persistScanComplete.mock.calls[0][0]).toMatchObject({ id: 'sample-1', scanned: true });
     });
 
     it('no-ops when the requested sample is no longer present', () => {
@@ -217,7 +212,6 @@ describe('AsteroidScanRevealController', () => {
       const result = harness.controller.completeScanInContext(CONTEXT_KEY, 'missing-sample');
 
       expect(result).toBeNull();
-      expect(harness.persistScanComplete).not.toHaveBeenCalled();
       expect(harness.onRuntimeChanged).not.toHaveBeenCalled();
       expect(harness.context.samples[0].scanned).toBe(false);
     });
@@ -228,7 +222,7 @@ describe('AsteroidScanRevealController', () => {
       const result = harness.controller.completeScanInContext('unknown-context', 'sample-1');
 
       expect(result).toBeNull();
-      expect(harness.persistScanComplete).not.toHaveBeenCalled();
+      expect(harness.onRuntimeChanged).not.toHaveBeenCalled();
     });
   });
 
@@ -281,7 +275,6 @@ describe('AsteroidScanRevealController', () => {
       });
 
       expect(() => harness.controller.forceCompleteIronScan()).toThrowError(/requires an Iron asteroid/);
-      expect(harness.persistScanComplete).not.toHaveBeenCalled();
       expect(harness.context.samples[0].scanned).toBe(false);
     });
 
@@ -369,7 +362,7 @@ describe('AsteroidScanRevealController', () => {
 
       expect(result).toBeNull();
       expect(harness.onMissionChanged).not.toHaveBeenCalled();
-      expect(harness.persistScanComplete).toHaveBeenCalledTimes(1);
+      expect(harness.context.samples[0].scanned).toBe(true);
     });
   });
 });
