@@ -1,6 +1,6 @@
 # Jax-First-Call
 
-**2026-12-22 | Fresh-account flow and controlled restarts verified | Distant speaker, range loss and two-account checks pending**
+**2026-12-26 | Fresh-account flow, controlled restarts, distant assignment, live range loss and separate speakers verified**
 
 Orion coordinates Nova (UI) and Forge (game state, seed and OpenAPI). The
 first live proof is a new player scanning a mining ship, saving Captain Jax,
@@ -30,7 +30,7 @@ fresh players and characters; this is not permission to reset existing data.
   **working transponder** in base inventory. Preserve other starting damage.
   A missing or damaged scanner prevents all scans, including asteroids and
   ships. Explain the problem; never grant a successful scan from a timer alone.
-  A working scanner is necessary *before* the repair objective in Cold Boot.
+  A working scanner is necessary _before_ the repair objective in Cold Boot.
 - In debug builds, **Target Iron** selects scanned Iron immediately. If none
   is scanned, one click requests a real Forge scan of a known Iron asteroid
   and targets it on success. Do not target an arbitrary body, reveal material
@@ -47,12 +47,12 @@ captains**, not a special case for Jax. Forge validates the scan against the
 active ship, working equipment, target and range. A successful identification
 can be revisited after the pointer leaves or the player reconnects.
 
-| Transponder field | Jax encounter |
-| --- | --- |
-| Ship name | Prospector’s Luck |
-| Home port | Mars Station |
-| Destination | Local mining site |
-| Captain | Jax |
+| Transponder field | Jax encounter     |
+| ----------------- | ----------------- |
+| Ship name         | Prospector’s Luck |
+| Home port         | Mars Station      |
+| Destination       | Local mining site |
+| Captain           | Jax               |
 
 **Mars Station** is the approved transponder text, not a lookup key for
 the seeded **Mars Orbital Market**. Resolve repair stations separately.
@@ -72,15 +72,15 @@ Being saved, available and currently callable are distinct conditions.
 
 ### 3. Make the first call a required mission
 
-| Forge-confirmed event | Required result |
-| --- | --- |
-| Before `first-target` is `completed` | Scanning and saving are allowed. The first call is locked. A repair animation or local step is not proof of completion. |
-| `first-target` becomes `completed` | Immediately auto-assign Jax-First-Call once per account to the completing character. Credit a previously saved Jax; otherwise guide the player to scan, add and call. |
-| Mission active | Only the assignee can finish it. No abandon option. Gate M-01 (The Local Hub), not flight, side missions or unrelated play. Rejoining resumes the existing objective. |
-| Dial cancelled, refused or disconnected before answer | Do not complete the mission. Explain the outcome and allow retry. |
-| Jax answers the assignee and Forge records the connection | Complete once and release M-01, even if the player hangs up before replying. Keep the conversation open. No additional reward or dialogue choice is required. |
-| Repeat call or reconnect | Preserve completion. Do not reassign the mission, duplicate progress or award another unlock. |
-| Deletion requested for the assignee | Block deletion until the required call is complete and explain why. Do not transfer the mission. |
+| Forge-confirmed event                                     | Required result                                                                                                                                                       |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Before `first-target` is `completed`                      | Scanning and saving are allowed. The first call is locked. A repair animation or local step is not proof of completion.                                               |
+| `first-target` becomes `completed`                        | Immediately auto-assign Jax-First-Call once per account to the completing character. Credit a previously saved Jax; otherwise guide the player to scan, add and call. |
+| Mission active                                            | Only the assignee can finish it. No abandon option. Gate M-01 (The Local Hub), not flight, side missions or unrelated play. Rejoining resumes the existing objective. |
+| Dial cancelled, refused or disconnected before answer     | Do not complete the mission. Explain the outcome and allow retry.                                                                                                     |
+| Jax answers the assignee and Forge records the connection | Complete once and release M-01, even if the player hangs up before replying. Keep the conversation open. No additional reward or dialogue choice is required.         |
+| Repeat call or reconnect                                  | Preserve completion. Do not reassign the mission, duplicate progress or award another unlock.                                                                         |
+| Deletion requested for the assignee                       | Block deletion until the required call is complete and explain why. Do not transfer the mission.                                                                      |
 
 **Repair gate (owner decision after the live test):** Destroying the asteroid
 and printing the Hull Patch Kit are intermediate steps. Neither completes
@@ -131,12 +131,12 @@ its direction labeled. Simulate both legs of a player reply and Jax's response;
 do not add the same delay independently in both clients and server. Model
 processing time is not signal travel.
 
-| Separation | One way | Reply round trip, excluding processing | Range decision |
-| --- | ---: | ---: | --- |
-| 100 km | ~0.334 ms | ~0.667 ms | In range |
-| 299,792.458 km | 1 s | 2 s | In range |
-| 599,584.916 km | 2 s | 4 s | In range, inclusive |
-| 599,584.917 km | >2 s | >4 s | Out of range |
+| Separation     |   One way | Reply round trip, excluding processing | Range decision      |
+| -------------- | --------: | -------------------------------------: | ------------------- |
+| 100 km         | ~0.334 ms |                              ~0.667 ms | In range            |
+| 299,792.458 km |       1 s |                                    2 s | In range            |
+| 599,584.916 km |       2 s |                                    4 s | In range, inclusive |
+| 599,584.917 km |      >2 s |                                   >4 s | Out of range        |
 
 Compare before rounding. Beyond two light-seconds, disable Video Call,
 explain the distance limit and mark asynchronous messaging as forthcoming.
@@ -199,9 +199,9 @@ The owner supplied [Jax's portrait](../public/images/portraits/angular__medium__
 [portrait filename builder](../src/app/page/character/components/character-preview-image/character-preview-image.ts)
 resolves the supplied image without a name-based override:
 
-| Face | Skin | Hair style | Hair color | Eyes | Eye color | Expression | Apparel | Facial hair | Scar | Tattoo |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `angular` | `medium` | `short-crop` | `silver` | `almond` | `amber` | `warm` | `none` | `full-beard` | `brow-left` | `none` |
+| Face      | Skin     | Hair style   | Hair color | Eyes     | Eye color | Expression | Apparel | Facial hair  | Scar        | Tattoo |
+| --------- | -------- | ------------ | ---------- | -------- | --------- | ---------- | ------- | ------------ | ----------- | ------ |
+| `angular` | `medium` | `short-crop` | `silver`   | `almond` | `amber`   | `warm`     | `none`  | `full-beard` | `brow-left` | `none` |
 
 **Midjourney prompt (draft):**
 
@@ -227,15 +227,15 @@ is authoritative. The original contract could list only one character's
 contacts and read a known NPC's portrait. The table below records that
 initial discovery, not the current implementation.
 
-| Evidence from read-only discovery | Required change |
-| --- | --- |
-| Nova's [exterior scene](../src/app/scene/ship-exterior/ship-scene-context.ts) uses a fixed Jax ship. [Ship scanning](../src/app/scene/ship-exterior/ship-exterior-bare-scene.component.ts) is local and hover-dependent. [Sol details](../src/app/page/game/solar-system-details-facade.ts) and [Viewer](../src/app/page/game/viewer-data-facade.ts) request player-owned ships. | Resolve one authorized encounter across views without presenting the NPC ship as fleet property. Persist identification and validate the captain from the broadcast. |
-| Forge's [findShipsNearPosition](../../solid-train/src/db/service.js) searches standalone ship records by system, position and radius without requiring a market. It filters by ownership only when `ownerTypes` is nonempty. | Consider reusing this lookup for Jax independently of markets. Validate account visibility and the active ship's actual position before authorizing a scan or call. |
-| The [market handler](../../solid-train/src/handlers/market-list-by-location-message-handler.js) filters both database and in-memory ships to `npc-pirate`, deduplicates by ship ID and caps the feed at 16. The [market contract](http://localhost:3000/openapi/market/openapi.yaml) exposes it only under `markets[].route.encounterShips[]`, so no returned market means no feed. The [schema](http://localhost:3000/schemas/market-list-by-location-response.schema.json) allows a null `npcId`. | Support friendly NPC ownership and captain identification without treating Jax as a pirate or depending on a market result. A feed entry alone does not establish proximity or identify a captain. |
+| Evidence from read-only discovery                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Required change                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Nova's [exterior scene](../src/app/scene/ship-exterior/ship-scene-context.ts) uses a fixed Jax ship. [Ship scanning](../src/app/scene/ship-exterior/ship-exterior-bare-scene.component.ts) is local and hover-dependent. [Sol details](../src/app/page/game/solar-system-details-facade.ts) and [Viewer](../src/app/page/game/viewer-data-facade.ts) request player-owned ships.                                                                                                                                                           | Resolve one authorized encounter across views without presenting the NPC ship as fleet property. Persist identification and validate the captain from the broadcast.                                               |
+| Forge's [findShipsNearPosition](../../solid-train/src/db/service.js) searches standalone ship records by system, position and radius without requiring a market. It filters by ownership only when `ownerTypes` is nonempty.                                                                                                                                                                                                                                                                                                               | Consider reusing this lookup for Jax independently of markets. Validate account visibility and the active ship's actual position before authorizing a scan or call.                                                |
+| The [market handler](../../solid-train/src/handlers/market-list-by-location-message-handler.js) filters both database and in-memory ships to `npc-pirate`, deduplicates by ship ID and caps the feed at 16. The [market contract](http://localhost:3000/openapi/market/openapi.yaml) exposes it only under `markets[].route.encounterShips[]`, so no returned market means no feed. The [schema](http://localhost:3000/schemas/market-list-by-location-response.schema.json) allows a null `npcId`.                                        | Support friendly NPC ownership and captain identification without treating Jax as a pirate or depending on a market result. A feed entry alone does not establish proximity or identify a captain.                 |
 | Forge's [starter placement](../../solid-train/src/model/starter-belt.js) varies by character. [Character creation](../../solid-train/src/handlers/character-add-message-handler.js) supplies a damaged Sensor Array. [Subsystem backfill](../../solid-train/src/handlers/context/starter-subsystem-items.js) adds only missing subsystem types as damaged on `cold-boot-scripted` Pods; it does not overwrite existing items. [Purchased Pods](../../solid-train/src/handlers/context/market-service.js) receive intact catalog equipment. | Align starter creation and backfill with the working Tier 1 Sensor Array and transponder requirement. Preserve other starting damage. Confirm separately whether the purchased Pod catalog includes a transponder. |
-| Forge's [NPC seed](../../solid-train/src/model/solar-system-npc-seed.js) covers market owners, not Jax. [Contact storage](../../solid-train/src/db/models/character-contact-model.js) is character-specific. | Support a non-market captain, NPC bust, account encounter and shared address book without sharing speaker memory. |
-| [Forge](../../solid-train/src/model/mission.js) and [Nova](../src/app/model/catalog/mission-catalog.ts) currently unlock M-01 directly from `first-target`. [Calls](../src/app/page/game/message-center.html) is a placeholder. | Update both progression paths and implement authoritative assignment, connection, completion, recovery and log behavior. |
-| Forge now detects loaded chat models at startup. The [local benchmark](../../solid-train/scripts/bench-local-models.js) is not an NPC conversation service. | Implement typed questions separately from the mandatory authored path. |
+| Forge's [NPC seed](../../solid-train/src/model/solar-system-npc-seed.js) covers market owners, not Jax. [Contact storage](../../solid-train/src/db/models/character-contact-model.js) is character-specific.                                                                                                                                                                                                                                                                                                                               | Support a non-market captain, NPC bust, account encounter and shared address book without sharing speaker memory.                                                                                                  |
+| [Forge](../../solid-train/src/model/mission.js) and [Nova](../src/app/model/catalog/mission-catalog.ts) currently unlock M-01 directly from `first-target`. [Calls](../src/app/page/game/message-center.html) is a placeholder.                                                                                                                                                                                                                                                                                                            | Update both progression paths and implement authoritative assignment, connection, completion, recovery and log behavior.                                                                                           |
+| Forge now detects loaded chat models at startup. The [local benchmark](../../solid-train/scripts/bench-local-models.js) is not an NPC conversation service.                                                                                                                                                                                                                                                                                                                                                                                | Implement typed questions separately from the mandatory authored path.                                                                                                                                             |
 
 ### Published integration points
 
@@ -361,26 +361,151 @@ not implementation. Work proceeds in dependency order, contract first.
 - [x] **Forge, 2026-12-22:** After a restart, guarded requests load the
       saved character list once. Successful call polls log at `trace`.
       Verified live after the second controlled restart.
-- [ ] **Orion:** Coordinate focused automated tests and owner-operated login
-      on the running development servers. Record results below. Defer Prettier
-      until the end of the implementation session.
+- [x] **Orion + owner, 2026-12-26:** Coordinated focused automated tests and
+      owner-operated login on the running development servers. Evidence is
+      recorded below. Prettier was deferred until wrap-up.
 
 ## Acceptance and evidence
 
-| ID | Verification required | Evidence / status |
-| --- | --- | --- |
-| J1 | Fresh seed and rerun: one Jax identity and approved portrait, no automatic contact. Two accounts get distinct persistent placements within 100 km of their starts. Exterior, Sol list and Viewer agree. | 1.0.5 applied. Live Mining Skiff at 10.64 km. Synthetic package, fixed encounter offset, Sol target without ownership and Mining Skiff model tested. Two accounts and rerun pending. |
-| J2 | Fresh pod can scan the required asteroid and Jax. Damaged scanner blocks both. A damaged sender reveals no broadcast; a damaged receiver transponder does not prevent scanning. Test another equipped NPC captain. | Live Pod scanned Jax and Iron. Mocked Chromium verified hover refusal, retry and no duplicate write. Scanner and second captain tested in Vitest. |
-| J3 | Dismiss and reopen identified ship after reconnect. Verify four fields, save once under retry, share across characters, isolate accounts. Verify non-callable contacts stay non-callable. | Live scan showed all four fields and explicit Add saved Jax once. Mocked dismiss/reopen, reconnect, retry and captain changes passed. Live fleet isolation pending. |
-| J4 | Test early Add and skipped scan. Only `first-target` completion assigns once. M-01 stays locked through cancellation, failed call and wrong speaker. Test a distant second character completing first: verify refusal outside range and unlock only when that assignee connects in range. Side missions remain available. | The initial live launch completed First Target too early. Corrected in Forge and verified over isolated sockets. On a fresh account, launch and printing left the call locked until the saved repair, then Jax was assigned once. Distant-speaker reachability still pending. |
-| J5 | Verify every distance row above with controlled positions and clock, including actual reply timing. Exercise moving out of range, missing position, mid-call disconnect, late reply and manual hang-up. | [Forge offline tests](../../solid-train/test/communications.test.js) verified both signal legs at 100, 299,792.458 and 599,584.916 km, refusal at 599,584.917 km, missing position and range loss during a delayed reply. Live flight pending. |
-| J6 | **Primary live proof:** owner signs in with a fresh player on [Nova](http://localhost:4200). Scan, add, repair, call Jax via Contacts using real Forge. Verify portrait, exact greeting, reply, mission completion, panel switching, uninterrupted flight, hang-up and log. | Live call checks passed on a new character in an existing account. After the J4 correction, fresh account `qagwaai2` passed the real scan, repair gate, portrait, exact greeting, typed reply, hang-up and log. |
-| J7 | Repeat after reconnect and controlled Forge restart. Verify speaker-specific history and no duplicate log/mission entries. Exercise English and Italian, including unavailable and disconnected states. | Live Italian redial recalled the tow topic. Two distinct calls and one completed assignment. Two controlled restarts kept the call, dialogue and memory; the redial added one log row and no duplicate missions. The second restart verified the objective and mission list recover without signing in again. Separate-speaker check pending. |
-| J8 | Start Forge with LM Studio stopped, then with no chat model loaded. In both cases, Forge starts and reports `authored-only` mode. Nova shows no free-text field, and authored dialogue completes the call. With an approved loaded chat model, Forge reports `ai-assisted` mode; verify the optional text field, the station and tow topic, and history. Simulate a timeout and a mid-turn loss. Authored choices still work, and no game state is invented. | Startup and live `ai-assisted` delivery verified. The first live question returned `ai-unavailable`; authored fallback worked. The corrected selector passed against the loaded model, and a typed in-game tow question on the fresh account returned an `ai-assisted` reply. |
+| ID  | Verification required                                                                                                                                                                                                                                                                                                                                                                                                                                        | Evidence / status                                                                                                                                                                                                                                                             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| J1  | Fresh seed and rerun: one Jax identity and approved portrait, no automatic contact. Two accounts get distinct persistent placements within 100 km of their starts. Exterior, Sol list and Viewer agree.                                                                                                                                                                                                                                                      | 1.0.5 applied and earlier controlled restarts reported current. Two fresh accounts got distinct encounters, both 10.64 km from their first Pods and identifying `npc-jax`. Rejoin preserved both; the account X exterior, Sol list and Viewer agreed.                         |
+| J2  | Fresh pod can scan the required asteroid and Jax. Damaged scanner blocks both. A damaged sender reveals no broadcast; a damaged receiver transponder does not prevent scanning. Test another equipped NPC captain.                                                                                                                                                                                                                                           | Live Pod scanned Jax and Iron. Mocked Chromium verified hover refusal, retry and no duplicate write. Scanner and second captain tested in Vitest.                                                                                                                             |
+| J3  | Dismiss and reopen identified ship after reconnect. Verify four fields, save once under retry, share across characters, isolate accounts. Verify non-callable contacts stay non-callable.                                                                                                                                                                                                                                                                    | Live scan showed all four fields; account X saved Jax and shared him with its other character. Account Y had no contact. Identification survived Y rejoin. Mocked reconnect, retry and captain changes passed.                                                                |
+| J4  | Test early Add and skipped scan. Only `first-target` completion assigns once. M-01 stays locked through cancellation, failed call and wrong speaker. Test a distant second character completing first: verify refusal outside range and unlock only when that assignee connects in range. Side missions remain available.                                                                                                                                    | Launch gate corrected. Live distant assignee refused, wrong speaker refused, cancellation left M-01 locked. In-range answer unlocked it after controlled repositioning, not a demonstrated travel route.                                                                      |
+| J5  | Verify every distance row above with controlled positions and clock, including actual reply timing. Exercise moving out of range, missing position, mid-call disconnect, late reply and manual hang-up.                                                                                                                                                                                                                                                      | [Forge offline tests](../../solid-train/test/communications.test.js) verified both legs at all three in-range distances, refusal at 599,584.917 km and missing position. Live forward flight cut off a pending reply; reverse flight allowed a new call.                      |
+| J6  | **Primary live proof:** owner signs in with a fresh player on [Nova](http://localhost:4200). Scan, add, repair, call Jax via Contacts using real Forge. Verify portrait, exact greeting, reply, mission completion, panel switching, uninterrupted flight, hang-up and log.                                                                                                                                                                                  | Live call checks passed on a new character in an existing account. After the J4 correction, fresh account `qagwaai2` passed the real scan, repair gate, portrait, exact greeting, typed reply, hang-up and log.                                                               |
+| J7  | Repeat after reconnect and controlled Forge restart. Verify speaker-specific history and no duplicate log/mission entries. Exercise English and Italian, including unavailable and disconnected states.                                                                                                                                                                                                                                                      | Live Italian redial recalled the tow topic. Two controlled restarts preserved progress and memory. Two speakers on one fresh fleet subsequently received independent first greetings and distinct repairs/tow recalls in the shared log test.                                 |
+| J8  | Start Forge with LM Studio stopped, then with no chat model loaded. In both cases, Forge starts and reports `authored-only` mode. Nova shows no free-text field, and authored dialogue completes the call. With an approved loaded chat model, Forge reports `ai-assisted` mode; verify the optional text field, the station and tow topic, and history. Simulate a timeout and a mid-turn loss. Authored choices still work, and no game state is invented. | Startup and live `ai-assisted` delivery verified. The first live question returned `ai-unavailable`; authored fallback worked. The corrected selector passed against the loaded model, and a typed in-game tow question on the fresh account returned an `ai-assisted` reply. |
 
 Use focused Forge Node tests and served contract validation, Nova Vitest
 and Angular build, then deterministic Playwright scenarios and the unmocked
 J6 run. Record commands, results and remaining gaps before marking complete.
+
+### J8 live authored-only validation — 2026-12-26
+
+- The owner stopped LM Studio and restarted Forge. A fresh Socket.IO
+  `welcome` and Nova's active socket both reported `authored-only`.
+- On the existing completed qa3 fleet, Valentina called Jax. The call
+  displayed the portrait and authored choices without a question field.
+  Repairs returned the authored station guidance; Goodbye ended the call
+  with the final line and one hung-up log entry. This redial did not test
+  a new first-call mission completion.
+- The owner then ran LM Studio with no loaded chat model and restarted Forge.
+  The model listing showed no loaded LLM instances, and a fresh `welcome`
+  reported `authored-only`. On the same completed fleet, Valentina redialed:
+  no question field appeared, the authored tow response worked, Goodbye
+  ended the call, and the log showed it as hung up. This was also a redial,
+  not a new first-call mission completion.
+- After the owner reloaded `qwen_qwen3.5-9b` and restarted Forge, the model
+  listing showed one loaded instance, a fresh `welcome` reported
+  `ai-assisted`, and the question field returned on Valentina's redial. The
+  first typed station question showed "Typed questions are unavailable right
+  now". The authored repairs choice still worked, naming Earth Orbital Market.
+  Repeating the typed question produced a station reply; Goodbye ended the
+  call and the log showed it as hung up.
+- Forge traced the first failure to the newly loaded model's cold request:
+  LM Studio logged the first chat request at 11:39:05 and a client disconnect
+  at 11:39:08 while processing the prompt. Forge uses a three-second timeout;
+  that timeout is the strong inference, not confirmed by the Forge console.
+  LM Studio logged the retry returning `careful` in 1.99 seconds, which
+  Forge maps to the observed AI-assisted "No rush." prefix. Forge did not
+  inspect stored mode. The cause of the slow cold processing was not proven.
+- Forge added a bounded background warm-up after startup when the startup
+  probe enables `ai-assisted`. It uses a fixed prompt without player or world
+  data, logs its outcome, times out after 30 seconds, and is cancelled on
+  shutdown. It does not change the welcome mode or the three-second live
+  question deadline; authored fallback remains available. A model loaded
+  after startup is not detected until Forge restarts. Forge reported 87/87
+  tests passing for
+  `node --test --test-concurrency=1 test\server.test.js test\communications.test.js`,
+  plus ESLint, typecheck and `git diff --check`. The owner reported a warm-up
+  completion log of 892 ms after restart; a fresh welcome reported
+  `ai-assisted`. Valentina's first typed station question after this restart
+  returned the AI-assisted "No rush." station reply without an unavailable
+  notice; Goodbye ended the call and the log showed it as hung up. This
+  successful run does not establish a reproduction of the earlier cold
+  delay.
+- After targeted Prettier on the three warm-up files, Forge reran
+  `node --test --test-concurrency=1 test\server.test.js test\communications.test.js`
+  (87/87 passed), ESLint on those files, typecheck, Prettier check on those
+  files and `test\communications.test.js`, and `git diff --check`; all
+  passed. The three warm-up files were not Prettier-clean at HEAD, so
+  formatting also rewrapped existing lines.
+- In a live loss check, the owner reported stopping LM Studio while a typed
+  tow question was pending; its endpoint was subsequently unreachable. Nova
+  showed the unavailable notice and retained the prior line and choices.
+  The authored tow choice then returned its guidance, and Goodbye ended the
+  call with a hung-up log entry. The interruption's exact timing relative
+  to the LM Studio request was not independently verified. Timeout has
+  automated test-double coverage but has not been deliberately reproduced
+  live; the owner accepted that coverage for wrap-up.
+
+### Live closeout — 2026-12-26
+
+- **Focused automation:** Forge's
+  `node --test --test-concurrency=1 test\communications.test.js` passed
+  18/18 with doubles, including account isolation, distant assignment, range
+  loss and separate memories. Six focused persistence and mission tests also
+  passed. The served OpenAPI validated with 64 paths and 162 documents.
+  Nova reported 136/136 focused Vitest tests, typecheck, Angular build and
+  35/35 mocked browser tests after the character-switch fix.
+- **Forge wrap-up:** After targeted Prettier on
+  `test\communications.test.js`, the same Node command passed 18/18;
+  ESLint, Prettier check and `tsc --noEmit -p tsconfig.checkjs.json` passed.
+  The committed test file was not Prettier-clean; formatting also rewrapped
+  earlier lines, so its diff includes more than the added tests.
+- **Nova wrap-up:** After targeted Prettier on the five changed TypeScript
+  files, `npm run test:spec -- src/app/page/character/character-list.vitest.ts src/app/services/encounter.service.vitest.ts src/app/services/npc-call.service.vitest.ts src/app/services/mission-navigation/mission-navigation.service.vitest.ts src/app/page/game/contacts.vitest.ts src/app/page/game/game-join.vitest.ts src/app/services/session.service.vitest.ts src/app/page/game/calls-panel.vitest.ts`
+  passed 136/136. `npm run typecheck`, `npm run build`, ESLint and Prettier
+  check passed. The 35 mocked browser tests ran before formatting, not after.
+  Prettier also rewrapped existing code in the five files.
+- **Owner + Orion:** The owner signed in on the running Nova and Forge
+  servers. On fresh account X, Valentina Rojas found one unidentified
+  Mining Skiff (`759bc2be…` encounter and ship suffix), 10.640019 km away.
+  The offset from the first Pod was `(-9, 1.4, 5.5)` km. The broadcast
+  was null and `saved` false before scanning. Dismiss and reopen showed
+  all four approved fields. Add saved `npc-jax` before First Target.
+  Sol's ship group and the Viewer's visible ships matched the exterior ID;
+  Viewer and exterior positions matched. The Sol row was not the active ship.
+- **J4:** Without rescanning, second pilot Orion Delta saw the same encounter
+  and one saved Jax, 788,652,910.242 km away. Target Iron, drone launch and
+  the one-minute kit print left `first-target-required`. After Fully Repair
+  Ship, Forge acknowledged the ship save before mission completion and
+  assigned the `call` objective to Delta. Contacts disabled both ineligible
+  calls; dialing via Nova's call service confirmed `out-of-range` for Delta
+  and `wrong-speaker` for Valentina. Neither added a log row.
+- **Controlled setup:** With owner approval, Orion used Nova's flight
+  persistence service and the published `ship-upsert` to place only Delta's
+  disposable Pod 599,584.83 km from the original encounter, then rejoined.
+  A spatial change revokes navigation placement certification. This proves
+  the range gate, **not** that a starter Pod can travel from its distant
+  spawn. No mission, encounter or dialogue state was injected.
+- **J4/J5:** Cancelling while connecting left The Local Hub locked and side
+  missions available. Redial `9de17cc7…` answered with the approved greeting.
+  Before any reply, Forge listed one completed Jax mission and M-01 available.
+  Repairs took 4.029 s from pending to delivery, including polling. With tow
+  pending at revision 4, normal **W** flight crossed the limit. Forge reported
+  599,585.05 km and `out-of-range` at revision 5. The portrait was grayscale,
+  the overlay and log said **Disconnected**, choices were empty and no late
+  line arrived. **S** returned to range without reviving the call.
+- **J7:** Delta's new call at 599,584.65 km recalled repairs, not the
+  interrupted tow. Valentina then heard the exact first greeting, discussed
+  a tow and on redial heard “Still weighing up that tow? Take your time.”
+  The shared log showed five rows: Delta cancelled, disconnected and hung
+  up; Valentina hung up twice. The completed assignment stayed with Delta.
+- **J1/J3:** The owner registered fresh account Y. Its first pilot Nova Echo
+  saw one different unidentified encounter (`9911f264…` encounter and ship
+  suffix), 10.640019 km from its first Pod, with no broadcast or saved contact.
+  Its Contacts list was empty although X had saved Jax. Scanning identified
+  the same `npc-jax`; rejoining preserved Y's encounter, ship, identification
+  and unsaved state. This rejoin was not a Forge restart or seed rerun.
+- **Character switch:** Before the fix, the new character was briefly paired
+  with the previous character's ship in encounter and call-log requests.
+  Nova clears that ship before switching characters. After reloading, Orion's
+  live A→B→A retest observed only matching character/ship pairs for both
+  request types. Routing directly through the splash during this test also
+  logged a shared-canvas error; that separate rendering issue was not fixed.
 
 ### Verification log — 2026-12-22
 
@@ -589,10 +714,10 @@ and [distance calculation](../../solid-train/src/handlers/context/fleet-encounte
 matched the packaged station snapshots to six decimal places in km.
 
 | Closest stations at that position | Distance (km) | Distance (AU) |
-| --- | ---: | ---: |
-| Mars Orbital Market | 487,486,248 | 3.258644 |
-| Mercury Orbital Market | 489,938,821 | 3.275039 |
-| Venus Orbital Market | 562,180,605 | 3.757945 |
+| --------------------------------- | ------------: | ------------: |
+| Mars Orbital Market               |   487,486,248 |      3.258644 |
+| Mercury Orbital Market            |   489,938,821 |      3.275039 |
+| Venus Orbital Market              |   562,180,605 |      3.757945 |
 
 Mars led Mercury by about 2.45 million km. This checks the in-game chart
 at the observed position, not real-time astronomical positions, available

@@ -38,8 +38,15 @@ const CHOICES: NpcCallChoice[] = [
   { choiceId: 'goodbye', text: 'Goodbye' },
 ];
 const RECOVERED: CallLogEntry = {
-  callId: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b', characterId: 'char-1', shipId: 'ship-1', speakerName: 'Pilot One',
-  npcId: 'npc-jax', captainName: 'Jax', startedAt: '2026-12-22T10:00:00Z', answeredAt: '2026-12-22T10:00:01Z', outcome: 'answered',
+  callId: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b',
+  characterId: 'char-1',
+  shipId: 'ship-1',
+  speakerName: 'Pilot One',
+  npcId: 'npc-jax',
+  captainName: 'Jax',
+  startedAt: '2026-12-22T10:00:00Z',
+  answeredAt: '2026-12-22T10:00:01Z',
+  outcome: 'answered',
 };
 
 describe('NpcCallService', () => {
@@ -51,26 +58,51 @@ describe('NpcCallService', () => {
   let notify: MockInstance<() => void>;
   const connected = signal(true);
   const dialogueMode = signal<DialogueMode | null>('authored-only');
-  const ship = (id: string) => ({ id, name: `Ship ${id}`, model: 'pod', tier: 1, spatial: { x: 0 } }) as unknown as ShipSummary;
+  const ship = (id: string) =>
+    ({ id, name: `Ship ${id}`, model: 'pod', tier: 1, spatial: { x: 0 } }) as unknown as ShipSummary;
   const last = () => sent[sent.length - 1];
   const broadcast = (value: unknown) => {
     for (const listener of [...listeners]) listener(value);
   };
-  const respond = (request: NpcCallRequest, call: Partial<NpcCall> = {}, envelope: Record<string, unknown> = {}) => broadcast({
-    success: true, message: 'ok', characterId: request.characterId, shipId: request.shipId,
-    correlationId: request.correlationId, requestIdentity: request.requestIdentity,
-    call: {
-      callId: request.callId, npcId: request.npcId, state: 'connecting', revision: 0,
-      distanceKm: 100, oneWaySeconds: 100 / LIGHT_SPEED_KM_S, line: null, choices: [], notice: null, ...call,
-    },
-    ...envelope,
-  });
-  const fail = (request: NpcCallRequest, reason: CommunicationsFailureReason) => broadcast({
-    success: false, message: 'not delivered', reason, correlationId: request.correlationId, requestIdentity: request.requestIdentity,
-  });
+  const respond = (request: NpcCallRequest, call: Partial<NpcCall> = {}, envelope: Record<string, unknown> = {}) =>
+    broadcast({
+      success: true,
+      message: 'ok',
+      characterId: request.characterId,
+      shipId: request.shipId,
+      correlationId: request.correlationId,
+      requestIdentity: request.requestIdentity,
+      call: {
+        callId: request.callId,
+        npcId: request.npcId,
+        state: 'connecting',
+        revision: 0,
+        distanceKm: 100,
+        oneWaySeconds: 100 / LIGHT_SPEED_KM_S,
+        line: null,
+        choices: [],
+        notice: null,
+        ...call,
+      },
+      ...envelope,
+    });
+  const fail = (request: NpcCallRequest, reason: CommunicationsFailureReason) =>
+    broadcast({
+      success: false,
+      message: 'not delivered',
+      reason,
+      correlationId: request.correlationId,
+      requestIdentity: request.requestIdentity,
+    });
   const logPage = (entries: CallLogEntry[] = []): CallLogResult => ({
-    success: true, message: 'ok', characterId: 'char-1', shipId: 'ship-1', correlationId: 'log',
-    requestIdentity: { operation: 'call-log', entityType: 'contact', containerId: 'char-1' }, entries, hasMore: false,
+    success: true,
+    message: 'ok',
+    characterId: 'char-1',
+    shipId: 'ship-1',
+    correlationId: 'log',
+    requestIdentity: { operation: 'call-log', entityType: 'contact', containerId: 'char-1' },
+    entries,
+    hasMore: false,
   });
   /** Finishes startup recovery with an empty log, then dials Jax and polls until answered at revision 1. */
   const answer = () => {
@@ -92,25 +124,31 @@ describe('NpcCallService', () => {
     dialogueMode.set('authored-only');
     TestBed.configureTestingModule({
       providers: [
-        { provide: SocketService, useValue: {
-          getIsConnected: connected,
-          dialogueMode,
-          on: (event: string, callback: (value: unknown) => void) => {
-            expect(event).toBe(NPC_CALL_RESPONSE_EVENT);
-            listeners.add(callback);
-            return () => listeners.delete(callback);
+        {
+          provide: SocketService,
+          useValue: {
+            getIsConnected: connected,
+            dialogueMode,
+            on: (event: string, callback: (value: unknown) => void) => {
+              expect(event).toBe(NPC_CALL_RESPONSE_EVENT);
+              listeners.add(callback);
+              return () => listeners.delete(callback);
+            },
+            emit: (event: string, request: NpcCallRequest) => {
+              expect(event).toBe(NPC_CALL_REQUEST_EVENT);
+              sent.push(request);
+            },
           },
-          emit: (event: string, request: NpcCallRequest) => {
-            expect(event).toBe(NPC_CALL_REQUEST_EVENT);
-            sent.push(request);
+        },
+        {
+          provide: CallLogService,
+          useValue: {
+            listCalls: (query: CallLogQuery, respond: LogRequest['respond']) => {
+              logRequests.push({ query, respond });
+              return vi.fn();
+            },
           },
-        } },
-        { provide: CallLogService, useValue: {
-          listCalls: (query: CallLogQuery, respond: LogRequest['respond']) => {
-            logRequests.push({ query, respond });
-            return vi.fn();
-          },
-        } },
+        },
       ],
     });
     session = TestBed.inject(SessionService);
@@ -132,14 +170,25 @@ describe('NpcCallService', () => {
 
   it('dials a fresh UUID call, polls every 500 ms without overlap and notifies first-call progress once on answer', () => {
     expect(logRequests[0].query).toEqual({
-      playerName: 'Pilot', sessionKey: 'session', characterId: 'char-1', shipId: 'ship-1', offset: 0, limit: 25,
+      playerName: 'Pilot',
+      sessionKey: 'session',
+      characterId: 'char-1',
+      shipId: 'ship-1',
+      offset: 0,
+      limit: 25,
     });
     logRequests[0].respond(logPage());
     expect(service.dial({ npcId: 'npc-jax', name: 'Jax' })).toBe(true);
     const dial = sent[0];
     expect(dial).toMatchObject({
-      playerName: 'Pilot', sessionKey: 'session', characterId: 'char-1', shipId: 'ship-1', action: 'dial', npcId: 'npc-jax',
-      locale: 'en', requestIdentity: { operation: 'npc-call', entityType: 'contact', containerId: 'char-1' },
+      playerName: 'Pilot',
+      sessionKey: 'session',
+      characterId: 'char-1',
+      shipId: 'ship-1',
+      action: 'dial',
+      npcId: 'npc-jax',
+      locale: 'en',
+      requestIdentity: { operation: 'npc-call', entityType: 'contact', containerId: 'char-1' },
     });
     expect(dial.callId).toMatch(UUID);
     expect(service.call()).toMatchObject({ phase: 'dialing', captainName: 'Jax', revision: null });
@@ -169,7 +218,12 @@ describe('NpcCallService', () => {
     vi.advanceTimersByTime(1000);
     expect(last()).toBe(reply);
     respond(reply, { state: 'pending', revision: 2, line: null, choices: [] });
-    expect(service.call()).toMatchObject({ phase: 'pending', line: null, choices: [], lastReply: 'Where can I get repairs?' });
+    expect(service.call()).toMatchObject({
+      phase: 'pending',
+      line: null,
+      choices: [],
+      lastReply: 'Where can I get repairs?',
+    });
     vi.advanceTimersByTime(500);
     respond(last(), { state: 'answered', revision: 1, line: 'Jax here.', choices: CHOICES });
     expect(service.call()).toMatchObject({ phase: 'pending', revision: 2 });
@@ -304,13 +358,20 @@ describe('NpcCallService', () => {
     expect(service.active()).toBe(false);
   });
 
-  it('recovers this ship\'s live call from the log, hidden until a poll confirms it, without re-notifying an answer', () => {
-    logRequests[0].respond(logPage([{ ...RECOVERED, callId: '1b4e28ba-2fa1-41d2-883f-0016d3cca427', shipId: 'ship-2' }, RECOVERED]));
+  it("recovers this ship's live call from the log, hidden until a poll confirms it, without re-notifying an answer", () => {
+    logRequests[0].respond(
+      logPage([{ ...RECOVERED, callId: '1b4e28ba-2fa1-41d2-883f-0016d3cca427', shipId: 'ship-2' }, RECOVERED]),
+    );
     expect(service.call()).toBeNull();
     expect(sent).toHaveLength(1);
     expect(last()).toMatchObject({ action: 'poll', callId: RECOVERED.callId, npcId: 'npc-jax', shipId: 'ship-1' });
     respond(last(), { state: 'answered', revision: 4, line: 'Still here.', choices: CHOICES });
-    expect(service.call()).toMatchObject({ callId: RECOVERED.callId, captainName: 'Jax', phase: 'answered', revision: 4 });
+    expect(service.call()).toMatchObject({
+      callId: RECOVERED.callId,
+      captainName: 'Jax',
+      phase: 'answered',
+      revision: 4,
+    });
     expect(notify).not.toHaveBeenCalled();
   });
 
@@ -336,5 +397,75 @@ describe('NpcCallService', () => {
     const count = sent.length;
     vi.advanceTimersByTime(2000);
     expect(sent).toHaveLength(count);
+  });
+
+  it('updates the live distance from same-revision polls, then stops polling after an out-of-range disconnect', () => {
+    answer();
+    const revision = service.logRevision();
+    vi.advanceTimersByTime(500);
+    respond(last(), {
+      state: 'answered',
+      revision: 1,
+      distanceKm: 450_000,
+      oneWaySeconds: 450_000 / LIGHT_SPEED_KM_S,
+      line: 'Jax here. Your hull looks rough.',
+      choices: CHOICES,
+    });
+    expect(service.call()).toMatchObject({
+      phase: 'answered',
+      revision: 1,
+      distanceKm: 450_000,
+      line: 'Jax here. Your hull looks rough.',
+    });
+    expect(service.canReply()).toBe(true);
+    vi.advanceTimersByTime(500);
+    respond(last(), {
+      state: 'disconnected',
+      revision: 2,
+      distanceKm: 600_000,
+      oneWaySeconds: 600_000 / LIGHT_SPEED_KM_S,
+      notice: 'out-of-range',
+    });
+    expect(service.call()).toMatchObject({
+      phase: 'disconnected',
+      notice: 'out-of-range',
+      distanceKm: 600_000,
+      choices: [],
+    });
+    expect(service.active()).toBe(false);
+    expect(service.canReply()).toBe(false);
+    expect(service.logRevision()).toBe(revision + 1);
+    const count = sent.length;
+    vi.advanceTimersByTime(2000);
+    expect(sent).toHaveLength(count);
+    expect(notify).toHaveBeenCalledOnce();
+  });
+
+  it('releases a live call with the previous speaker and never adopts it for another character on the same ship', () => {
+    answer();
+    vi.advanceTimersByTime(500);
+    const inFlight = last();
+    expect(inFlight).toMatchObject({ action: 'poll', characterId: 'char-1' });
+    session.setActiveCharacter({ id: 'char-2', characterName: 'Pilot Two' });
+    TestBed.tick();
+    expect(last()).toMatchObject({
+      action: 'hang-up',
+      callId: inFlight.callId,
+      characterId: 'char-1',
+      shipId: 'ship-1',
+    });
+    expect(service.call()).toBeNull();
+    respond(inFlight, { state: 'answered', revision: 2, line: 'Still talking to Pilot One.', choices: CHOICES });
+    expect(service.call()).toBeNull();
+    expect(logRequests[1].query).toMatchObject({ characterId: 'char-2', shipId: 'ship-1' });
+    logRequests[1].respond(logPage([{ ...RECOVERED, callId: inFlight.callId }]));
+    expect(service.call()).toBeNull();
+    const count = sent.length;
+    vi.advanceTimersByTime(2000);
+    expect(sent).toHaveLength(count);
+    expect(service.dial({ npcId: 'npc-jax', name: 'Jax' })).toBe(true);
+    expect(last()).toMatchObject({ action: 'dial', characterId: 'char-2', shipId: 'ship-1' });
+    expect(last().callId).not.toBe(inFlight.callId);
+    expect(notify).toHaveBeenCalledOnce();
   });
 });

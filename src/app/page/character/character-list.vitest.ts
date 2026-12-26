@@ -8,6 +8,7 @@ import {
   type MockSessionService,
   type MockSocketService,
 } from '../../../testing';
+import { GENERIC_EXPLORATION_MISSION_ID } from '../../mission/generic-exploration-ship-exterior-mission';
 import {
   CHARACTER_DELETE_REQUEST_EVENT,
   CHARACTER_DELETE_RESPONSE_EVENT,
@@ -22,10 +23,11 @@ import {
 } from '../../model/character-list';
 import { GAME_JOIN_REQUEST_EVENT, GAME_JOIN_RESPONSE_EVENT } from '../../model/game-join';
 import { FIRST_TARGET_MISSION_ID } from '../../model/mission.locale';
-import { GENERIC_EXPLORATION_MISSION_ID } from '../../mission/generic-exploration-ship-exterior-mission';
 import { INVALID_SESSION_EVENT } from '../../model/session';
 import type { ShipSummary } from '../../model/ship-list';
 import type { ShipListByOwnerRequest, ShipListByOwnerResponse } from '../../model/ship-list-by-owner';
+import { EncounterService } from '../../services/encounter.service';
+import { NpcCallService } from '../../services/npc-call.service';
 import { SessionService } from '../../services/session.service';
 import { ShipService } from '../../services/ship.service';
 import { SocketService } from '../../services/socket.service';
@@ -40,7 +42,8 @@ const TEST_REQUEST_IDENTITY = {
 };
 
 function replyToGameJoin(socket: MockSocketService, success = true): void {
-  const request = [...socket.emittedEvents].reverse().find((event) => event.event === GAME_JOIN_REQUEST_EVENT)?.data as {
+  const request = [...socket.emittedEvents].reverse().find((event) => event.event === GAME_JOIN_REQUEST_EVENT)
+    ?.data as {
     playerName: string;
     characterId: string;
     correlationId: string;
@@ -680,6 +683,92 @@ describe('CharacterListPage', () => {
       );
     });
 
+    it('keeps the ship on rejoin but waits for the new ship before scoped requests after a character switch', async () => {
+      const shipFor = (id: string): ShipSummary => ({
+        id,
+        name: id,
+        model: 'Scavenger Pod',
+        tier: 1,
+        spatial: {
+          solarSystemId: 'sol',
+          frame: 'barycentric',
+          positionKm: { x: 1.2e8, y: 0, z: 4e6 },
+          epochMs: 1700000000000,
+        },
+      });
+      const pendingShipLists: Array<(resp: ShipListByOwnerResponse) => void> = [];
+      shipServiceStub.listShipsByOwner.mockImplementation(
+        (_req: ShipListByOwnerRequest, cb: (resp: ShipListByOwnerResponse) => void) => pendingShipLists.push(cb),
+      );
+      const respondWithShip = async (characterId: string, ship: ShipSummary) => {
+        pendingShipLists.shift()!({
+          success: true,
+          message: 'ok',
+          correlationId: TEST_CORRELATION_ID,
+          requestIdentity: TEST_REQUEST_IDENTITY,
+          owner: { ownerType: 'player-character', playerId: 'player-1', characterId, npcId: null, factionId: null },
+          ships: [ship],
+        });
+        await Promise.resolve();
+        await Promise.resolve();
+      };
+      const missions = [{ missionId: FIRST_TARGET_MISSION_ID, status: 'completed' as const }];
+      sessionService.setActiveCharacter({ id: 'a', characterName: 'Character A' });
+      sessionService.setActiveShip(shipFor('ship-a'));
+      const component = TestBed.createComponent(CharacterListPage).componentInstance;
+      socketService.connected = true;
+      TestBed.inject(EncounterService);
+      TestBed.inject(NpcCallService);
+      const scopedRequests = (requestEvent: string) =>
+        socketService.emittedEvents
+          .filter(({ event }) => event === requestEvent)
+          .map(({ data }) => ({ characterId: data.characterId, shipId: data.shipId }));
+      const encounterRequests = () => scopedRequests('encounter-list-request');
+      const callLogRequests = () => scopedRequests('call-log-request');
+      TestBed.tick();
+      const firstRequest = { characterId: 'a', shipId: 'ship-a' };
+      expect(encounterRequests()).toEqual([firstRequest]);
+      expect(callLogRequests()).toEqual([firstRequest]);
+
+      component.navigateToGameJoin({ id: 'a', characterName: 'Character A', missions });
+      replyToGameJoin(socketService);
+      expect(sessionService.activeShip()?.id).toBe('ship-a');
+      await respondWithShip('a', shipFor('ship-a'));
+      TestBed.tick();
+
+      component.navigateToGameJoin({ id: 'b', characterName: 'Character B', missions });
+      replyToGameJoin(socketService);
+      TestBed.tick();
+      expect(sessionService.activeCharacter()?.id).toBe('b');
+      expect(encounterRequests()).toEqual([firstRequest]);
+      expect(callLogRequests()).toEqual([firstRequest]);
+      expect(sessionService.activeShip()).toBeNull();
+      await respondWithShip('b', shipFor('ship-b'));
+      TestBed.tick();
+
+      const secondRequest = { characterId: 'b', shipId: 'ship-b' };
+      expect(encounterRequests()).toEqual([firstRequest, secondRequest]);
+      expect(callLogRequests()).toEqual([firstRequest, secondRequest]);
+      expect(sessionService.activeShip()?.id).toBe('ship-b');
+      expect(router.navigate).toHaveBeenLastCalledWith(
+        [{ outlets: { primary: ['ship-exterior-view'], right: ['mission-board'], left: ['game-main'] } }],
+        expect.objectContaining({ state: expect.objectContaining({ joinShip: shipFor('ship-b') }) }),
+      );
+
+      component.navigateToGameJoin({ id: 'a', characterName: 'Character A', missions });
+      replyToGameJoin(socketService);
+      TestBed.tick();
+      expect(sessionService.activeCharacter()?.id).toBe('a');
+      expect(encounterRequests()).toEqual([firstRequest, secondRequest]);
+      expect(callLogRequests()).toEqual([firstRequest, secondRequest]);
+      expect(sessionService.activeShip()).toBeNull();
+      await respondWithShip('a', shipFor('ship-a'));
+      TestBed.tick();
+
+      expect(encounterRequests()).toEqual([firstRequest, secondRequest, firstRequest]);
+      expect(callLogRequests()).toEqual([firstRequest, secondRequest, firstRequest]);
+    });
+
     it('should set error and not navigate when playerName is empty for game join', () => {
       TestBed.overrideProvider(Router, {
         useValue: {
@@ -884,7 +973,8 @@ describe('CharacterListPage', () => {
 
       // Simulate socket connect → triggers loadCharacters → registers the response listener
       socketService.triggerOnceEvent('connect');
-      const listRequest = socketService.emittedEvents[socketService.emittedEvents.length - 1].data as CharacterListRequest;
+      const listRequest = socketService.emittedEvents[socketService.emittedEvents.length - 1]
+        .data as CharacterListRequest;
 
       // Deliver a successful character-list response to arm the invalid-session listener
       socketService.triggerEvent(CHARACTER_LIST_RESPONSE_EVENT, {
@@ -929,7 +1019,8 @@ describe('CharacterListPage', () => {
 
       // Simulate socket connect + successful load to arm the invalid-session listener
       socketService.triggerOnceEvent('connect');
-      const listRequest = socketService.emittedEvents[socketService.emittedEvents.length - 1].data as CharacterListRequest;
+      const listRequest = socketService.emittedEvents[socketService.emittedEvents.length - 1]
+        .data as CharacterListRequest;
       socketService.triggerEvent(CHARACTER_LIST_RESPONSE_EVENT, {
         success: true,
         message: '',
@@ -996,8 +1087,11 @@ describe('CharacterListPage', () => {
       const { component } = setup({ socketService, sessionService });
       const request = socketService.emittedEvents.at(-1)?.data as CharacterListRequest;
       socketService.triggerEvent(CHARACTER_LIST_RESPONSE_EVENT, {
-        success: true, message: 'ok', playerName: 'Pioneer',
-        correlationId: request.correlationId, requestIdentity: request.requestIdentity,
+        success: true,
+        message: 'ok',
+        playerName: 'Pioneer',
+        correlationId: request.correlationId,
+        requestIdentity: request.requestIdentity,
         characters: [{ id: 'c', characterName: 'Name', credits: 0, creditLedger: [], missions: [] }],
       });
       const character = component['characters']()[0];

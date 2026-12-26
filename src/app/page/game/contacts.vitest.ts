@@ -1,9 +1,15 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { computed, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActiveLocaleCode } from '../../i18n/locale';
-import type { Contact, ContactListFailure, ContactListQuery, ContactListResult, ContactListSuccess } from '../../model/contact-list';
+import type {
+  Contact,
+  ContactListFailure,
+  ContactListQuery,
+  ContactListResult,
+  ContactListSuccess,
+} from '../../model/contact-list';
 import { LIGHT_SPEED_KM_S, type CommunicationsScope } from '../../model/npc-call';
 import type { ShipSummary } from '../../model/ship-list';
 import { ContactService } from '../../services/contact.service';
@@ -27,26 +33,62 @@ describe('ContactsPage', () => {
   const activeCall = signal<ActiveCall | null>(null);
   const callScope = signal<CommunicationsScope | null>(null);
   const dial = vi.fn(() => true);
-  const contact = (npcId: string, name = npcId, status: Contact['status'] = 'available', call: Partial<Contact> = {}): Contact => ({
-    npcId, name, status, saved: true, callable: false, callReason: 'not-callable', distanceKm: null, oneWaySeconds: null, ...call,
+  const contact = (
+    npcId: string,
+    name = npcId,
+    status: Contact['status'] = 'available',
+    call: Partial<Contact> = {},
+  ): Contact => ({
+    npcId,
+    name,
+    status,
+    saved: true,
+    callable: false,
+    callReason: 'not-callable',
+    distanceKm: null,
+    oneWaySeconds: null,
+    ...call,
   });
-  const callable = (npcId: string, name: string, distanceKm: number) => contact(npcId, name, 'available', {
-    callable: true, callReason: null, distanceKm, oneWaySeconds: distanceKm / LIGHT_SPEED_KM_S,
-  });
-  const ship = (id: string) => ({ id, name: `Ship ${id}`, model: 'pod', tier: 1, spatial: { x: 0 } }) as unknown as ShipSummary;
+  const callable = (npcId: string, name: string, distanceKm: number) =>
+    contact(npcId, name, 'available', {
+      callable: true,
+      callReason: null,
+      distanceKm,
+      oneWaySeconds: distanceKm / LIGHT_SPEED_KM_S,
+    });
+  const ship = (id: string) =>
+    ({ id, name: `Ship ${id}`, model: 'pod', tier: 1, spatial: { x: 0 } }) as unknown as ShipSummary;
   const liveCall = (npcId: string): ActiveCall => ({
-    callId: '0f8fad5b-d9cb-469f-a165-70867728950e', npcId, captainName: 'Jax', phase: 'answered', revision: 2,
-    distanceKm: 100, oneWaySeconds: 100 / LIGHT_SPEED_KM_S, line: null, choices: [], notice: null, failure: null, lastReply: null,
+    callId: '0f8fad5b-d9cb-469f-a165-70867728950e',
+    npcId,
+    captainName: 'Jax',
+    phase: 'answered',
+    revision: 2,
+    distanceKm: 100,
+    oneWaySeconds: 100 / LIGHT_SPEED_KM_S,
+    line: null,
+    choices: [],
+    notice: null,
+    failure: null,
+    lastReply: null,
   });
   const navigate = vi.fn();
   const respond = (index: number, patch: Partial<ContactListSuccess> = {}) => {
     const request = requests[index];
     request.respond({
-      success: true, message: 'ok', playerName: request.query.playerName,
-      characterId: request.query.characterId, correlationId: `test-${index}`,
+      success: true,
+      message: 'ok',
+      playerName: request.query.playerName,
+      characterId: request.query.characterId,
+      correlationId: `test-${index}`,
       requestIdentity: { operation: 'contact-list', entityType: 'contact', containerId: request.query.characterId },
-      contacts: [contact('npc-a', 'Elias')], relationshipCount: 1, total: 1,
-      offset: request.query.offset ?? 0, limit: 10, hasMore: false, ...patch,
+      contacts: [contact('npc-a', 'Elias')],
+      relationshipCount: 1,
+      total: 1,
+      offset: request.query.offset ?? 0,
+      limit: 10,
+      hasMore: false,
+      ...patch,
     });
     fixture.detectChanges();
   };
@@ -69,22 +111,28 @@ describe('ContactsPage', () => {
       providers: [
         provideRouter([]),
         { provide: SocketService, useValue: { getIsConnected: connected, connect: vi.fn(), serverUrl: 'mock' } },
-        { provide: NpcCallService, useValue: {
-          call: activeCall,
-          active: computed(() => {
-            const call = activeCall();
-            return !!call && isLiveCallPhase(call.phase);
-          }),
-          currentScope: callScope,
-          dial,
-        } },
-        { provide: ContactService, useValue: {
-          listContacts: (query: ContactListQuery, callback: Pending['respond']) => {
-            const pending = { query, respond: callback, cancel: vi.fn() };
-            requests.push(pending);
-            return pending.cancel;
+        {
+          provide: NpcCallService,
+          useValue: {
+            call: activeCall,
+            active: computed(() => {
+              const call = activeCall();
+              return !!call && isLiveCallPhase(call.phase);
+            }),
+            currentScope: callScope,
+            dial,
           },
-        } },
+        },
+        {
+          provide: ContactService,
+          useValue: {
+            listContacts: (query: ContactListQuery, callback: Pending['respond']) => {
+              const pending = { query, respond: callback, cancel: vi.fn() };
+              requests.push(pending);
+              return pending.cancel;
+            },
+          },
+        },
       ],
     });
     vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(navigate);
@@ -106,15 +154,30 @@ describe('ContactsPage', () => {
 
   it('loads the active character, names unavailable contacts and marks the rail active', () => {
     expect(requests[0].query).toEqual({
-      playerName: 'Pilot', sessionKey: 'session', characterId: 'a', search: '', offset: 0, limit: 10,
+      playerName: 'Pilot',
+      sessionKey: 'session',
+      characterId: 'a',
+      search: '',
+      offset: 0,
+      limit: 10,
     });
     expect(text()).toContain('Loading contacts...');
-    respond(0, { contacts: [contact('npc-2', 'Latest Sal', 'unavailable'), contact('npc-1', 'Elias')], total: 2, relationshipCount: 2 });
+    respond(0, {
+      contacts: [contact('npc-2', 'Latest Sal', 'unavailable'), contact('npc-1', 'Elias')],
+      total: 2,
+      relationshipCount: 2,
+    });
     expect(text()).toContain('Character A');
     expect(text()).toContain('Latest Sal');
     expect(text()).toContain('Unavailable');
-    expect((fixture.nativeElement as HTMLElement).querySelector('button[aria-current="page"]')?.getAttribute('aria-label')).toBe('Message Center');
-    expect((fixture.nativeElement as HTMLElement).querySelector('app-message-center-nav [aria-current="page"]')?.textContent?.trim()).toBe('Contacts');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('button[aria-current="page"]')?.getAttribute('aria-label'),
+    ).toBe('Message Center');
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('app-message-center-nav [aria-current="page"]')
+        ?.textContent?.trim(),
+    ).toBe('Contacts');
   });
 
   it('distinguishes no relationships from a successful search with no matches', () => {
@@ -162,7 +225,13 @@ describe('ContactsPage', () => {
   it('deduplicates shifted pages, updates names, and offers refresh without fabricating completeness', () => {
     respond(0, { contacts: [contact('a', 'Old name')], relationshipCount: 3, total: 3, limit: 1, hasMore: true });
     page()['loadMore']();
-    respond(1, { contacts: [contact('a', 'New name', 'unavailable')], relationshipCount: 3, total: 3, limit: 1, hasMore: true });
+    respond(1, {
+      contacts: [contact('a', 'New name', 'unavailable')],
+      relationshipCount: 3,
+      total: 3,
+      limit: 1,
+      hasMore: true,
+    });
     expect(page()['contacts']()).toEqual([contact('a', 'New name', 'unavailable')]);
     expect(page()['hasMore']()).toBe(false);
     expect(text()).toContain('Contacts changed while paging.');
@@ -230,10 +299,20 @@ describe('ContactsPage', () => {
 
   it('uses the typed server reason even if a permitted extension collides with local error fields', () => {
     const failure: ContactListFailure & { clientError: string } = {
-      success: false, message: 'server detail', reason: 'internal-error', clientError: 'extension-value',
-      playerName: 'Pilot', characterId: 'a', correlationId: 'test',
+      success: false,
+      message: 'server detail',
+      reason: 'internal-error',
+      clientError: 'extension-value',
+      playerName: 'Pilot',
+      characterId: 'a',
+      correlationId: 'test',
       requestIdentity: { operation: 'contact-list', entityType: 'contact', containerId: 'a' },
-      contacts: [], relationshipCount: 0, total: 0, offset: 0, limit: 10, hasMore: false,
+      contacts: [],
+      relationshipCount: 0,
+      total: 0,
+      offset: 0,
+      limit: 10,
+      hasMore: false,
     };
     requests[0].respond(failure);
     fixture.detectChanges();
@@ -243,9 +322,18 @@ describe('ContactsPage', () => {
 
   it('shows explicit typed errors and only offers sign-in for a matched invalid-session result', () => {
     requests[0].respond({
-      success: false, message: 'failure', reason: 'invalid-session', playerName: 'Pilot',
-      contacts: [], relationshipCount: 0, total: 0, offset: 0, limit: 10, hasMore: false,
-      correlationId: 'test', requestIdentity: { operation: 'contact-list', entityType: 'contact', containerId: 'a' },
+      success: false,
+      message: 'failure',
+      reason: 'invalid-session',
+      playerName: 'Pilot',
+      contacts: [],
+      relationshipCount: 0,
+      total: 0,
+      offset: 0,
+      limit: 10,
+      hasMore: false,
+      correlationId: 'test',
+      requestIdentity: { operation: 'contact-list', entityType: 'contact', containerId: 'a' },
     });
     fixture.detectChanges();
     expect(text()).toContain('Sign in again');
@@ -287,7 +375,13 @@ describe('ContactsPage', () => {
     session.setActiveShip(ship('ship-1'));
     fixture.detectChanges();
     expect(requests[2].query).toEqual({
-      playerName: 'Pilot', sessionKey: 'session', characterId: 'a', shipId: 'ship-1', search: 'Ja', offset: 0, limit: 10,
+      playerName: 'Pilot',
+      sessionKey: 'session',
+      characterId: 'a',
+      shipId: 'ship-1',
+      search: 'Ja',
+      offset: 0,
+      limit: 10,
     });
     respond(2);
     session.forceUpdateActiveShipSpatial('ship-1', { x: 5 } as unknown as ShipSummary['spatial']);
@@ -303,21 +397,29 @@ describe('ContactsPage', () => {
     respond(0, {
       contacts: [
         callable('npc-jax', 'Jax', 100),
-        contact('npc-far', 'Far Captain', 'available', { callReason: 'out-of-range', distanceKm: 700_000, oneWaySeconds: 700_000 / LIGHT_SPEED_KM_S }),
+        contact('npc-far', 'Far Captain', 'available', {
+          callReason: 'out-of-range',
+          distanceKm: 700_000,
+          oneWaySeconds: 700_000 / LIGHT_SPEED_KM_S,
+        }),
         contact('npc-gone', 'Gone', 'unavailable', { callReason: 'unavailable' }),
       ],
-      relationshipCount: 3, total: 3,
+      relationshipCount: 3,
+      total: 3,
     });
     const row = (npcId: string) => (fixture.nativeElement as HTMLElement).querySelector(`li[data-npc-id="${npcId}"]`)!;
-    const button = (npcId: string) => row(npcId).querySelector<HTMLButtonElement>('[data-testid="contact-video-call"]')!;
+    const button = (npcId: string) =>
+      row(npcId).querySelector<HTMLButtonElement>('[data-testid="contact-video-call"]')!;
     const hint = (npcId: string) => row(npcId).querySelector('[data-testid="contact-call-hint"]')?.textContent?.trim();
     expect(button('npc-jax').disabled).toBe(false);
     expect(button('npc-jax').getAttribute('aria-label')).toBe('Video call Jax');
     expect(row('npc-jax').textContent).toContain('100 km away, 0.334 ms one-way signal delay');
     expect(hint('npc-jax')).toBeUndefined();
     expect(button('npc-far').disabled).toBe(true);
-    expect(hint('npc-far')).toBe('Out of range: live video calls reach two light-seconds (599,584.916 km). ' +
-      'Asynchronous messaging is forthcoming; nothing is sent or queued.');
+    expect(hint('npc-far')).toBe(
+      'Out of range: live video calls reach two light-seconds (599,584.916 km). ' +
+        'Asynchronous messaging is forthcoming; nothing is sent or queued.',
+    );
     expect(row('npc-far').textContent).toContain('700,000 km away, 2.33 s one-way signal delay');
     expect(button('npc-gone').disabled).toBe(true);
     expect(hint('npc-gone')).toBe('This contact is unavailable for calls.');
@@ -326,13 +428,41 @@ describe('ContactsPage', () => {
     button('npc-jax').click();
     expect(dial).toHaveBeenCalledExactlyOnceWith({ npcId: 'npc-jax', name: 'Jax' });
     expect(navigate).toHaveBeenCalledWith([{ outlets: { left: ['message-center', 'calls'] } }], {
-      preserveFragment: true, state: { playerName: 'Pilot', joinCharacter: session.activeCharacter() },
+      preserveFragment: true,
+      state: { playerName: 'Pilot', joinCharacter: session.activeCharacter() },
     });
+  });
+
+  it('explains wrong-speaker and unconfirmed-position rows without a range or a dial', () => {
+    callScope.set({ playerName: 'Pilot', sessionKey: 'session', characterId: 'a', shipId: 'ship-1' });
+    respond(0, {
+      contacts: [
+        contact('npc-jax', 'Jax', 'available', { callReason: 'wrong-speaker' }),
+        contact('npc-lost', 'Lost Captain', 'available', { callReason: 'position-unavailable' }),
+      ],
+      relationshipCount: 2,
+      total: 2,
+    });
+    const row = (npcId: string) => (fixture.nativeElement as HTMLElement).querySelector(`li[data-npc-id="${npcId}"]`)!;
+    const button = (npcId: string) =>
+      row(npcId).querySelector<HTMLButtonElement>('[data-testid="contact-video-call"]')!;
+    const hint = (npcId: string) => row(npcId).querySelector('[data-testid="contact-call-hint"]')?.textContent?.trim();
+    expect(button('npc-jax').disabled).toBe(true);
+    expect(hint('npc-jax')).toBe('Only the character assigned to this call can place it.');
+    expect(button('npc-lost').disabled).toBe(true);
+    expect(hint('npc-lost')).toBe('Position unavailable: the distance to this contact cannot be confirmed.');
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="contact-range"]')).toBeNull();
+    button('npc-jax').click();
+    expect(dial).not.toHaveBeenCalled();
   });
 
   it('shows In call with a return action for the live contact and blocks a second call', () => {
     callScope.set({ playerName: 'Pilot', sessionKey: 'session', characterId: 'a', shipId: 'ship-1' });
-    respond(0, { contacts: [callable('npc-jax', 'Jax', 100), callable('npc-sal', 'Sal', 200)], relationshipCount: 2, total: 2 });
+    respond(0, {
+      contacts: [callable('npc-jax', 'Jax', 100), callable('npc-sal', 'Sal', 200)],
+      relationshipCount: 2,
+      total: 2,
+    });
     activeCall.set(liveCall('npc-jax'));
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
@@ -341,10 +471,15 @@ describe('ContactsPage', () => {
     expect(jax.querySelector('[data-testid="contact-in-call"]')?.textContent).toBe('In call');
     expect(jax.querySelector('[data-testid="contact-video-call"]')).toBeNull();
     expect(sal.querySelector<HTMLButtonElement>('[data-testid="contact-video-call"]')!.disabled).toBe(true);
-    expect(sal.querySelector('[data-testid="contact-call-hint"]')?.textContent?.trim()).toBe('Finish the current call before starting another.');
+    expect(sal.querySelector('[data-testid="contact-call-hint"]')?.textContent?.trim()).toBe(
+      'Finish the current call before starting another.',
+    );
     jax.querySelector<HTMLButtonElement>('[data-testid="contact-return-to-call"]')!.click();
     expect(dial).not.toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith([{ outlets: { left: ['message-center', 'calls'] } }], expect.objectContaining({ preserveFragment: true }));
+    expect(navigate).toHaveBeenCalledWith(
+      [{ outlets: { left: ['message-center', 'calls'] } }],
+      expect.objectContaining({ preserveFragment: true }),
+    );
   });
 
   it('localizes call reasons and the Video Call action in Italian', () => {
@@ -353,6 +488,8 @@ describe('ContactsPage', () => {
     respond(0, { contacts: [contact('npc-jax', 'Jax', 'available', { callReason: 'ship-required' })] });
     const row = (fixture.nativeElement as HTMLElement).querySelector('li[data-npc-id="npc-jax"]')!;
     expect(row.querySelector('[data-testid="contact-video-call"]')?.textContent?.trim()).toBe('Videochiamata');
-    expect(row.querySelector('[data-testid="contact-call-hint"]')?.textContent?.trim()).toBe('Seleziona una nave attiva per effettuare videochiamate.');
+    expect(row.querySelector('[data-testid="contact-call-hint"]')?.textContent?.trim()).toBe(
+      'Seleziona una nave attiva per effettuare videochiamate.',
+    );
   });
 });
