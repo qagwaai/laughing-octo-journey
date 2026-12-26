@@ -3,13 +3,13 @@ import { Router } from '@angular/router';
 import { firstValueFrom, timeout } from 'rxjs';
 import { GuardedLeftMenu } from '../../component/guarded-left-menu';
 import { locale } from '../../i18n/locale';
+import { GENERIC_EXPLORATION_MISSION_ID } from '../../mission/generic-exploration-ship-exterior-mission';
 import type { CharacterBustReadResponse } from '../../model/bust-descriptor';
 import { CharacterDeleteRequest, CharacterDeleteResponse } from '../../model/character-delete';
 import { CharacterListRequest, CharacterListResult, PlayerCharacterSummary } from '../../model/character-list';
 import { GameJoinRequest } from '../../model/game-join';
 import type { MissionStatus } from '../../model/mission';
 import { FIRST_TARGET_MISSION_ID } from '../../model/mission.locale';
-import { GENERIC_EXPLORATION_MISSION_ID } from '../../mission/generic-exploration-ship-exterior-mission';
 import { BustDescriptorAdapterService } from '../../services/bust-descriptor-adapter.service';
 import { CharacterService } from '../../services/character.service';
 import { GameSessionService } from '../../services/game-session.service';
@@ -241,6 +241,9 @@ export default class CharacterListPage implements OnDestroy {
       if (response.success) {
         this.characters.set(this.characters().filter((c) => c.id !== character.id));
         this.pendingDeleteCharacter.set(null);
+      } else if (response.reason === 'first-call-required') {
+        this.pendingDeleteCharacter.set(null);
+        this.errorMessage.set(this.t.character.list.errors.firstCallRequired);
       } else {
         this.errorMessage.set(response.message);
       }
@@ -316,7 +319,16 @@ export default class CharacterListPage implements OnDestroy {
     });
   }
 
-  private enterJoinedCharacter(playerName: string, character: PlayerCharacterSummary, sessionKey: string, joinAttempt: number): void {
+  private enterJoinedCharacter(
+    playerName: string,
+    character: PlayerCharacterSummary,
+    sessionKey: string,
+    joinAttempt: number,
+  ): void {
+    // A different character must not inherit the previous character's ship while its own ship loads.
+    if (this.sessionService.activeCharacter()?.id !== character.id) {
+      this.sessionService.clearActiveShip();
+    }
     this.sessionService.setMissionEntryContext(playerName, character);
     this.sessionService.setActiveCharacter(character);
 

@@ -22,6 +22,8 @@ import {
   MissionUpsertResponse,
 } from '../model/mission-upsert.model';
 import type { ShipDamagePreset } from '../model/ship-damage';
+import { FIRST_TARGET_MISSION_ID } from '../model/mission.locale';
+import { FirstCallProgressService } from './first-call-progress.service';
 import { appLogger } from './logger';
 import { resolveMissionInitializationStrategy } from './mission-navigation/mission-initialization-strategy';
 import { createCorrelationId, createUuidCorrelationId, matchesBasicRequestIdentity, normalizeIdentityValue } from './socket-correlation';
@@ -144,7 +146,13 @@ export type EnsureMissionExistsResult =
   | 'add-failed'
   | 'timeout';
 
-export type UpsertMissionStatusResult = 'updated' | 'invalid-request' | 'not-connected' | 'update-failed' | 'timeout';
+export type UpsertMissionStatusResult =
+  | 'updated'
+  | 'invalid-request'
+  | 'not-connected'
+  | 'update-failed'
+  | 'repair-required'
+  | 'timeout';
 
 export interface ListMissionsResult {
   status: 'loaded' | 'invalid-request' | 'not-connected' | 'list-failed' | 'timeout';
@@ -164,6 +172,7 @@ export class MissionService {
   constructor(
     private socketService: SocketService,
     private socketLifecycleService: SocketLifecycleService,
+    private firstCallProgress: FirstCallProgressService,
   ) {}
 
   /**
@@ -206,7 +215,7 @@ export class MissionService {
         settle('timeout');
       }, MissionService.RESPONSE_TIMEOUT_MS);
 
-      const listCorrelationId = createCorrelationId('mission-list');
+      const listCorrelationId = createUuidCorrelationId();
       const listRequestIdentity = buildDefaultMissionListRequestIdentity(listRequest);
 
       unsubscribeList = this.socketService.on(MISSION_LIST_RESPONSE_EVENT, (response: MissionListResponse) => {
@@ -303,7 +312,7 @@ export class MissionService {
         characterId,
         sessionKey,
         ...(Array.isArray(request.statuses) ? { statuses: request.statuses } : {}),
-        correlationId: createCorrelationId('mission-list'),
+        correlationId: createUuidCorrelationId(),
         correlationSource: 'mission-service.listMissions',
       };
       const listRequestIdentity = buildDefaultMissionListRequestIdentity(listRequestWithCorrelation);
@@ -408,7 +417,16 @@ export class MissionService {
           return;
         }
 
-        settle(addResponse.success ? 'updated' : 'update-failed');
+        if (addResponse.success && missionId === FIRST_TARGET_MISSION_ID && status === 'completed') {
+          this.firstCallProgress.notifyContactsChanged();
+        }
+        settle(
+          addResponse.success
+            ? 'updated'
+            : addResponse.reason === 'repair-required'
+              ? 'repair-required'
+              : 'update-failed',
+        );
       });
 
       this.socketService.emit(MISSION_UPSERT_REQUEST_EVENT, upsertRequest);

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createMockSessionService } from '../../../testing';
+import { createMockSessionService, createMockSocketService } from '../../../testing';
 import { setActiveLocaleCode } from '../../i18n/locale';
 import type { ShipSummary } from '../../model/ship-list';
 import type { ShipListByOwnerResponse } from '../../model/ship-list-by-owner';
@@ -13,6 +13,7 @@ import { MissionNavigationService } from '../../services/mission-navigation';
 import { MissionService } from '../../services/mission.service';
 import { SessionService } from '../../services/session.service';
 import { ShipService } from '../../services/ship.service';
+import { SocketService } from '../../services/socket.service';
 import { SolarSystemService } from '../../services/solar-system.service';
 import { ViewerTargetService } from '../../services/viewer-target.service';
 import { ViewerGroupVisibilityService } from '../../services/viewer-group-visibility.service';
@@ -46,6 +47,7 @@ function setup(
   ships: ShipSummary[] = [],
   viewerTargetShipId?: string,
   visibility = new ViewerGroupVisibilityService(),
+  encounters: ShipSummary[] = [],
 ) {
   const session = createMockSessionService('test-session');
   const character = { id: 'character-1', characterName: 'Nova' };
@@ -58,6 +60,7 @@ function setup(
     imports: [SolarSystemDetailsPage],
     providers: [
       { provide: SessionService, useValue: session },
+      { provide: SocketService, useValue: createMockSocketService() },
       { provide: ViewerGroupVisibilityService, useValue: visibility },
       {
         provide: SolarSystemService,
@@ -98,6 +101,7 @@ function setup(
     set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
   });
   const fixture = TestBed.createComponent(SolarSystemDetailsPage);
+  vi.spyOn(fixture.componentInstance['discovery'], 'shipsIn').mockReturnValue(encounters);
   fixture.detectChanges();
   return { fixture, component: fixture.componentInstance, session, router, character };
 }
@@ -258,6 +262,21 @@ describe('SolarSystemDetailsPage body groups', () => {
     fixture.detectChanges();
     expectIconBeforeName('[data-testid="details-table-ship"] .details-target-btn');
     expect(fixture.nativeElement.querySelector('[data-testid="details-table-ship"] .details-col-action')).toBeNull();
+  });
+
+  it('targets an unidentified encounter without offering the owned-ship exterior action', () => {
+    const { component, fixture, session } = setup([], [], [], undefined, undefined, [{
+      id: 'npc-ship', name: 'Unidentified mining ship', model: 'Mining Skiff', tier: 1,
+      spatial: { solarSystemId: 'sol', frame: 'barycentric', positionKm: { x: 1000, y: 1, z: 0 }, epochMs: 2 },
+    }]);
+    component['toggleSection']('ship');
+    fixture.detectChanges();
+    const table = fixture.nativeElement.querySelector('[data-testid="details-table-ship"]');
+    expect(table.textContent).toContain('Unidentified mining ship');
+    expect(table.querySelector('.details-exterior-btn')).toBeNull();
+    table.querySelector('.details-target-btn').click();
+    expect(TestBed.inject(ViewerTargetService).targetBodyId()).toBe('npc-ship');
+    expect(session.activeShip()).toBeNull();
   });
 
   it.each(['type', 'distance'] as const)('opens the selected owned ship from %s view', async (mode) => {

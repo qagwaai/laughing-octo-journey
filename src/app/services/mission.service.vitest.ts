@@ -4,6 +4,7 @@ import { MISSION_ADD_REQUEST_EVENT, MISSION_ADD_RESPONSE_EVENT } from '../model/
 import { MISSION_LIST_REQUEST_EVENT, MISSION_LIST_RESPONSE_EVENT } from '../model/mission-list';
 import { MISSION_UPSERT_REQUEST_EVENT, MISSION_UPSERT_RESPONSE_EVENT } from '../model/mission-upsert.model';
 import { MissionService } from './mission.service';
+import { FirstCallProgressService } from './first-call-progress.service';
 import { SocketLifecycleService } from './socket-lifecycle.service';
 
 type Listener = (payload: any) => void;
@@ -63,11 +64,15 @@ describe('MissionService (Vitest)', () => {
   let socketService: MockSocketService;
   let socketLifecycleService: MockSocketLifecycleService;
   let service: MissionService;
+  let progress: FirstCallProgressService;
 
   beforeEach(() => {
     socketService = new MockSocketService();
     socketLifecycleService = createMockSocketLifecycleService(socketService);
-    service = new MissionService(socketService as never, socketLifecycleService as unknown as SocketLifecycleService);
+    progress = new FirstCallProgressService();
+    service = new MissionService(
+      socketService as never, socketLifecycleService as unknown as SocketLifecycleService, progress,
+    );
   });
 
   afterEach(() => {
@@ -411,6 +416,25 @@ describe('MissionService (Vitest)', () => {
     expect(result).toBe('updated');
   });
 
+  it('refreshes call eligibility and the objective only after Forge confirms First Target completion', async () => {
+    const changed = vi.fn();
+    const subscription = progress.changes.subscribe(changed);
+    const actor = { playerName: 'Pioneer', characterId: 'char-1' };
+    const mission = { missionId: 'first-target', status: 'completed' } as const;
+    for (const success of [false, true]) {
+      const pending = service.upsertMissionStatus({ ...actor, ...mission, sessionKey: 'session-1' });
+      await Promise.resolve();
+      expect(progress.contactsRevision()).toBe(0);
+      socketService.trigger(MISSION_UPSERT_RESPONSE_EVENT, {
+        ...actor, ...metadataFor(MISSION_UPSERT_REQUEST_EVENT), success, message: '', mission,
+      });
+      await pending;
+    }
+    expect(changed).toHaveBeenCalledOnce();
+    expect(progress.contactsRevision()).toBe(1);
+    subscription.unsubscribe();
+  });
+
   it('should reject mission status upsert when required fields are missing', async () => {
     const result = await service.upsertMissionStatus({
       playerName: 'Pioneer',
@@ -445,6 +469,21 @@ describe('MissionService (Vitest)', () => {
 
     const result = await updatePromise;
     expect(result).toBe('update-failed');
+  });
+
+  it('returns repair-required without refreshing First Target progress when Forge rejects completion', async () => {
+    const actor = { playerName: 'Pioneer', characterId: 'char-1' };
+    const pending = service.upsertMissionStatus({
+      ...actor, sessionKey: 'session-1', missionId: 'first-target', status: 'completed',
+    });
+    await Promise.resolve();
+    socketService.trigger(MISSION_UPSERT_RESPONSE_EVENT, {
+      ...actor, ...metadataFor(MISSION_UPSERT_REQUEST_EVENT), success: false, reason: 'repair-required',
+      message: 'Repair the Scavenger Pod before completing First Target',
+    });
+
+    expect(await pending).toBe('repair-required');
+    expect(progress.contactsRevision()).toBe(0);
   });
 
   it('should include statusDetail in upsert request when provided', async () => {

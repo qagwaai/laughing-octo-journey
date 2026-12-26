@@ -3,7 +3,7 @@ import type { CelestialBodyListItem } from '../../src/app/model/celestial-body-l
 import { loginViaUI, TEST_PLAYER } from '../helpers/auth-helper';
 import { GameShellPage } from '../page-objects/game-shell.page';
 import { characterListResponse as buildCharacterListResponse } from './character-list-scenario';
-import { missionUpsertCorrelationEcho } from './mission-session-helpers';
+import { missionUpsertCorrelationEcho, starterScanner } from './mission-session-helpers';
 import { gameJoinResponse } from './shared-session-bootstrap';
 import { SocketIOMock } from './socket-mock';
 
@@ -59,7 +59,7 @@ export interface CapturedCelestialBodyUpsert {
 
 export async function setupFirstTargetFlowTest(
   page: Page,
-  options?: { includeIronInShipInventory?: boolean; autoJoin?: boolean },
+  options?: { includeIronInShipInventory?: boolean; includeHullPatchKit?: boolean; autoJoin?: boolean },
 ): Promise<{
   mock: SocketIOMock;
   gameShell: GameShellPage;
@@ -76,6 +76,7 @@ export async function setupFirstTargetFlowTest(
   await mock.setup();
   configureFirstTargetFlowMock(mock, missionUpsertRequests, celestialBodyUpsertRequests, launchItemRequests, {
     includeIronInShipInventory: options?.includeIronInShipInventory,
+    includeHullPatchKit: options?.includeHullPatchKit,
   });
 
   await loginViaUI(page, mock);
@@ -92,7 +93,7 @@ export function configureFirstTargetFlowMock(
   missionUpsertRequests: Array<{ status?: string }>,
   celestialBodyUpsertRequests: CapturedCelestialBodyUpsert[],
   launchItemRequests: Array<{ targetCelestialBodyId?: string }>,
-  options?: { includeIronInShipInventory?: boolean },
+  options?: { includeIronInShipInventory?: boolean; includeHullPatchKit?: boolean },
 ): void {
   const celestialBodies = firstTargetCelestialBodies(TEST_CHARACTER_ID);
   const destroyedBodyIds = new Set<string>();
@@ -149,7 +150,7 @@ export function configureFirstTargetFlowMock(
       updatedAt: '2026-05-01T00:00:00.000Z',
     },
   ];
-  let hullPatchKitManufactured = false;
+  let hullPatchKitManufactured = options?.includeHullPatchKit === true;
 
   if (options?.includeIronInShipInventory) {
     shipInventory.push({
@@ -190,21 +191,25 @@ export function configureFirstTargetFlowMock(
 
   mock.on('game-join-request', gameJoinResponse);
 
-  mock.on('list-missions-request', () => ({
-    event: 'list-missions-response',
-    data: {
-      success: true,
-      message: '',
-      playerName: TEST_PLAYER,
-      characterId: TEST_CHARACTER_ID,
-      missions: [
-        {
-          missionId: FIRST_TARGET_MISSION_ID,
-          status: 'active',
-        },
-      ],
-    },
-  }));
+  mock.on('list-missions-request', () => {
+    const repaired = missionUpsertRequests.some((request) => request.status === 'completed');
+    return {
+      event: 'list-missions-response',
+      data: {
+        success: true,
+        message: '',
+        playerName: TEST_PLAYER,
+        characterId: TEST_CHARACTER_ID,
+        missions: [
+          { missionId: FIRST_TARGET_MISSION_ID, status: repaired ? 'completed' : 'active' },
+          ...(repaired ? [{ missionId: 'jax-first-call', status: 'active' }] : []),
+        ],
+        ...(repaired && {
+          firstCall: { assigneeCharacterId: TEST_CHARACTER_ID, encounterId: 'encounter-7', objective: 'scan' },
+        }),
+      },
+    };
+  });
 
   mock.on('ship-list-by-owner-request', () => ({
     event: 'ship-list-by-owner-response',
@@ -221,6 +226,7 @@ export function configureFirstTargetFlowMock(
           status: 'Damaged',
           inventory: [
             ...shipInventory,
+            starterScanner(TEST_CHARACTER_ID),
             ...(hullPatchKitManufactured
               ? [
                   {

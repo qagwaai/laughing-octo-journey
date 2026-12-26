@@ -301,6 +301,17 @@ describe('ShipExteriorBootstrapController', () => {
   });
 
   describe('loadLocalCelestialBodies', () => {
+    it('does not request local or Cold Boot sweeps when no working scanner is onboard', () => {
+      const harness = makeControllerHarness({ detectionRangeKm: 0 });
+      harness.controller.loadLocalCelestialBodies();
+      harness.controller.seedAsteroidsForInProgressMission();
+      expect(harness.socketService.listCelestialBodies).not.toHaveBeenCalled();
+      expect(harness.emitLocalCelestialBodies).toHaveBeenCalledTimes(2);
+      expect(harness.emitLocalCelestialBodies).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: 'unavailable', bodies: [], detectionRangeKm: 0 }),
+      );
+    });
+
     it('queries without mission or owner filters using the sensor detection range', () => {
       const harness = makeControllerHarness({ detectionRangeKm: 750 });
 

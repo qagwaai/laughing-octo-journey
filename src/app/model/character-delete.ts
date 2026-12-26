@@ -25,6 +25,7 @@ export interface CharacterDeleteRequest {
  */
 export interface CharacterDeleteResponse {
   success: boolean;
+  reason?: 'first-call-required';
   message: string;
   correlationId: string;
   requestIdentity: CharacterDeleteRequestIdentity;

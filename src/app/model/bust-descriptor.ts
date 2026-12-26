@@ -138,7 +138,6 @@ export interface CharacterBustCreateRequest {
   playerName: string;
   sessionKey: string;
   correlationId?: string;
-  correlationSource?: string;
   requestIdentity?: BustRequestIdentity;
   characterId: string;
   descriptor: BustDescriptorInput;
@@ -167,7 +166,6 @@ export interface CharacterBustReadRequest {
   playerName: string;
   sessionKey: string;
   correlationId?: string;
-  correlationSource?: string;
   requestIdentity?: BustRequestIdentity;
   characterId: string;
 }
@@ -190,7 +188,6 @@ export interface CharacterBustUpdateRequest {
   playerName: string;
   sessionKey: string;
   correlationId?: string;
-  correlationSource?: string;
   requestIdentity?: BustRequestIdentity;
   characterId: string;
   descriptor: BustDescriptorInput;
@@ -222,7 +219,6 @@ export interface NpcBustCreateRequest {
   playerName: string;
   sessionKey: string;
   correlationId?: string;
-  correlationSource?: string;
   requestIdentity?: BustRequestIdentity;
   npcId: string;
   deterministicSeed: string;
@@ -254,7 +250,6 @@ export interface NpcBustReadRequest {
   playerName: string;
   sessionKey: string;
   correlationId?: string;
-  correlationSource?: string;
   requestIdentity?: BustRequestIdentity;
   npcId: string;
 }
@@ -278,7 +273,6 @@ export interface NpcBustUpdateRequest {
   playerName: string;
   sessionKey: string;
   correlationId?: string;
-  correlationSource?: string;
   requestIdentity?: BustRequestIdentity;
   npcId: string;
   deterministicSeed: string;

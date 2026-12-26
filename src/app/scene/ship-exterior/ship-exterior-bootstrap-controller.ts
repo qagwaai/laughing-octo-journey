@@ -94,7 +94,7 @@ export class ShipExteriorBootstrapController {
     };
 
     const center = resolveCenter();
-    if (!playerName || !sessionKey || !center) {
+    if (!playerName || !sessionKey || !center || detectionRangeKm <= 0) {
       this.fieldRequestGeneration += 1;
       this.unsubscribeShipListResponse?.();
       this.unsubscribeCelestialBodyListResponse?.();
@@ -106,7 +106,8 @@ export class ShipExteriorBootstrapController {
         center: center ?? null,
         detectionRangeKm,
       });
-      appLogger.warn('ShipExterior local bodies sweep skipped: missing identity or ship position.', {
+      appLogger.warn('ShipExterior local bodies sweep skipped: missing identity, position or scanner.', {
+        detectionRangeKm,
         hasPlayerName: !!playerName,
         hasSessionKey: !!sessionKey,
         hasCenter: !!center,
@@ -229,6 +230,12 @@ export class ShipExteriorBootstrapController {
       (this.deps.getPreferredShipId()?.trim() ?? '') === shipId &&
       (this.deps.sessionService.getSessionKey()?.trim() ?? '') === sessionKey;
 
+    if (this.deps.getDetectionRangeKm() <= 0) {
+      this.unsubscribeShipListResponse?.();
+      this.deps.emitLocalCelestialBodies({ status: 'unavailable', bodies: [], center: null, detectionRangeKm: 0 });
+      appLogger.warn('ColdBootScan cannot scan without a working Sensor Array.');
+      return;
+    }
     if (!playerName || !characterId || !sessionKey) {
       this.deps.emitLocalCelestialBodies({ status: 'unavailable', bodies: [], center: null, detectionRangeKm: 40 });
       appLogger.warn('ColdBootScan cannot load the field without session and character identity.');

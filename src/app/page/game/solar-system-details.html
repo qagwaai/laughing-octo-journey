@@ -45,6 +45,9 @@
         }
       </div>
 
+      @if (discovery.listError(); as error) {
+      <p role="alert">{{ error }} <button type="button" (click)="discovery.refresh()">{{ t.shipExterior.encounter.retry }}</button></p>
+      }
       @if (isLoading()) {
       <p data-testid="details-loading">{{ t.game.viewer.detailsLoadingStatus }}</p>
       } @else if (loadError()) {

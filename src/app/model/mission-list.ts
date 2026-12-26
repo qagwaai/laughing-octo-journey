@@ -34,4 +34,9 @@ export interface MissionListResponse {
   playerName: string;
   characterId: string;
   missions: CharacterMissionProgress[];
+  firstCall?: {
+    assigneeCharacterId: string;
+    encounterId: string;
+    objective: 'scan' | 'add' | 'call' | 'completed';
+  };
 }

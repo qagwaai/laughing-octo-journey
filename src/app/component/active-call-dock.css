@@ -1,0 +1,65 @@
+.active-call-dock {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid rgba(140, 190, 255, 0.45);
+  background: rgba(12, 28, 52, 0.96);
+  color: #e8f2ff;
+  font-size: 0.875rem;
+}
+
+.dock-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dock-label {
+  color: #b4cfff;
+}
+
+.dock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button {
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid rgba(140, 190, 255, 0.5);
+  border-radius: 6px;
+  background: #142138;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button:focus-visible {
+  outline: 2px solid #7ec1ff;
+  outline-offset: 2px;
+}
+
+.dock-hang-up {
+  border-color: #ff8a8a;
+  background: #a3202a;
+  color: #fff;
+  font-weight: 700;
+}
+
+.dock-hang-up:hover:not(:disabled) {
+  background: #c22b36;
+}

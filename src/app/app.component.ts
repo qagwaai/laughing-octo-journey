@@ -16,6 +16,7 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { NgtsStats } from 'angular-three-soba/stats';
 import { NgtCanvas } from 'angular-three/dom';
 import { filter, map, startWith, Subscription } from 'rxjs';
+import { ActiveCallDock } from './component/active-call-dock';
 import { LeftPaneMissionGuidanceOverlay } from './component/left-pane-mission-guidance-overlay';
 import { locale } from './i18n/locale';
 import ShipExteriorHudOverlayComponent from './page/opening/ship-exterior-hud-overlay';
@@ -103,6 +104,7 @@ const START_SCANNING_UI_EVENT = 'cold-boot:start-scanning';
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    ActiveCallDock,
     NgtCanvas,
     NgtsStats,
     RoutedScene,

@@ -150,9 +150,9 @@ describe('ship-damage coercion', () => {
       expect(profile.origin).toBe('cold-boot-scripted');
     });
 
-    it('returns exactly 3 systems', () => {
+    it('keeps the scanner operational for the pre-repair Cold Boot scan', () => {
       const profile = createColdBootStarterShipDamageProfile();
-      expect(profile.systems.length).toBe(3);
+      expect(profile.systems.map((system) => system.code)).toEqual(['propulsion-manifold', 'power-distribution']);
     });
 
     it('uses provided nowIso for updatedAt', () => {

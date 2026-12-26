@@ -1,0 +1,58 @@
+<div class="ops-page-container">
+  <app-guarded-left-menu
+    [playerName]="playerName()"
+    [joinCharacter]="joinCharacter()"
+    [disableNonLogout]="!joinCharacter()"
+    activeRoute="message-center"
+  ></app-guarded-left-menu>
+  <main class="page-main">
+    <header class="page-header">
+      <div>
+        <h1>{{ t.title }}</h1>
+        <p>{{ contactText.characterLabel }} {{ joinCharacter()?.characterName }}</p>
+      </div>
+      <app-character-ship-badge
+        [playerName]="playerName()"
+        [joinCharacter]="joinCharacter()"
+      ></app-character-ship-badge>
+    </header>
+    <app-message-center-nav [activeSection]="section().id"></app-message-center-nav>
+    @if (!joinCharacter()) {
+    <p role="status" data-testid="message-center-no-character">{{ t.noCharacter }}</p>
+    } @else {
+    <section class="ops-card" aria-labelledby="message-center-section-title">
+      <h2 id="message-center-section-title">{{ t.sections[section().id].title }}</h2>
+      @if (section().id === 'overview') {
+      <p>{{ t.sections.overview.description }}</p>
+      <ul class="section-cards" data-testid="message-center-overview">
+        @for (destination of destinations; track destination.id) {
+        <li>
+          <h3>
+            <a
+              [routerLink]="[{ outlets: { left: destination.route } }]"
+              [relativeTo]="null"
+              [state]="navigationState()"
+              [preserveFragment]="true"
+            >
+              {{ t.sections[destination.id].title }}
+            </a>
+          </h3>
+          <p class="feature-availability">{{ availability(destination.id) }}</p>
+          <p>{{ t.sections[destination.id].description }}</p>
+        </li>
+        }
+      </ul>
+      } @else if (section().id === 'calls') {
+      <p>{{ t.sections.calls.description }}</p>
+      <app-calls-panel></app-calls-panel>
+      } @else {
+      <div data-testid="message-center-coming-soon">
+        <p class="feature-availability">{{ t.comingSoon }}</p>
+        <p>{{ t.sections[section().id].description }}</p>
+        <p>{{ t.notAvailableHint }}</p>
+      </div>
+      }
+    </section>
+    }
+  </main>
+</div>

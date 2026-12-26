@@ -41,6 +41,7 @@ const mockMissionStateService = {
 const mockMissionProgressFacade = {
   advanceManufacture: vi.fn(),
   advanceRepair: vi.fn(),
+  isRepairRequired: vi.fn(() => false),
 };
 
 type MockSocketWithUpsert = ReturnType<typeof createMockSocketService> & {
