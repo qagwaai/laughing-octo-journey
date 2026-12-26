@@ -51,7 +51,6 @@ export interface AsteroidScanRevealControllerDeps<
     context: MissionProgressTransitionContext,
     sample: AsteroidScanRevealSample,
   ) => ShipExteriorMissionGateState | null;
-  persistScanComplete: (sample: TSample) => void;
   onRuntimeChanged: () => void;
   onMissionChanged: () => void;
 }
@@ -70,7 +69,7 @@ export class AsteroidScanRevealController<
   constructor(private readonly deps: AsteroidScanRevealControllerDeps<TSample, TContext>) {}
 
   /**
-   * Completes a hover scan for the requested sample.
+   * Reveals a scan already recorded by Forge's target-scan operation.
    *
    * No-ops when the sample is absent: an asteroid can legitimately be destroyed or collected
    * between the start of the hold and its completion.
@@ -142,7 +141,6 @@ export class AsteroidScanRevealController<
       context.getAsteroidSamples().map((candidate) => (candidate.id === revealedSample.id ? revealedSample : candidate)),
     );
     this.deps.onRuntimeChanged();
-    this.deps.persistScanComplete(revealedSample);
 
     return this.advanceMissionGateOnScan(context, revealedSample);
   }

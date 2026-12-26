@@ -29,12 +29,11 @@ import {
   type NpcBustUpdateTerminalResponse,
 } from '../model/bust-descriptor';
 import { appLogger } from './logger';
-import { createCorrelationId, matchesBasicRequestIdentity } from './socket-correlation';
+import { createUuidCorrelationId, matchesBasicRequestIdentity } from './socket-correlation';
 import { SocketService } from './socket.service';
 
 type CorrelatedBustRequest = {
   correlationId?: string;
-  correlationSource?: string;
   requestIdentity?: BustRequestIdentity;
 };
 
@@ -84,7 +83,6 @@ export class BustDescriptorAdapterService implements BustDescriptorAdapter {
       'character-bust-create',
       'character-bust',
       request.characterId,
-      'createCharacterBust',
     );
   }
 
@@ -96,7 +94,6 @@ export class BustDescriptorAdapterService implements BustDescriptorAdapter {
       'character-bust-read',
       'character-bust',
       request.characterId,
-      'readCharacterBust',
     );
   }
 
@@ -108,7 +105,6 @@ export class BustDescriptorAdapterService implements BustDescriptorAdapter {
       'character-bust-update',
       'character-bust',
       request.characterId,
-      'updateCharacterBust',
     );
   }
 
@@ -120,7 +116,6 @@ export class BustDescriptorAdapterService implements BustDescriptorAdapter {
       'npc-bust-create',
       'npc-bust',
       request.npcId,
-      'createNpcBust',
     );
   }
 
@@ -132,7 +127,6 @@ export class BustDescriptorAdapterService implements BustDescriptorAdapter {
       'npc-bust-read',
       'npc-bust',
       request.npcId,
-      'readNpcBust',
     );
   }
 
@@ -144,7 +138,6 @@ export class BustDescriptorAdapterService implements BustDescriptorAdapter {
       'npc-bust-update',
       'npc-bust',
       request.npcId,
-      'updateNpcBust',
     );
   }
 
@@ -155,17 +148,15 @@ export class BustDescriptorAdapterService implements BustDescriptorAdapter {
     operation: string,
     entityType: string,
     containerId: string,
-    correlationSourceSuffix: string,
   ): Observable<TResponse> {
     return new Observable<TResponse>((subscriber) => {
-      const expectedCorrelationId = request.correlationId?.trim() || createCorrelationId(operation);
+      const expectedCorrelationId = createUuidCorrelationId(request.correlationId);
       const expectedRequestIdentity =
         request.requestIdentity ?? buildRequestIdentity(operation, entityType, containerId);
 
       const requestWithCorrelation = {
         ...request,
         correlationId: expectedCorrelationId,
-        correlationSource: request.correlationSource?.trim() || `bust-descriptor-adapter.${correlationSourceSuffix}`,
         requestIdentity: expectedRequestIdentity,
       };
 

@@ -1,11 +1,46 @@
 @if (sample(); as s) {
 <div class="scan-panel">
   <div class="scan-panel__header">
-    <span class="scan-panel__title">SCAN RESULT // {{ s.sample.id }}</span>
+    @if (s.kind === 'ship') {
+      <span class="scan-panel__title">{{ t.result }}</span>
+      <button type="button" (click)="dismiss.emit()">{{ t.close }}</button>
+    } @else {
+      <span class="scan-panel__title">SCAN RESULT // {{ s.sample.id }}</span>
+    }
   </div>
 
   <div class="scan-panel__body">
-    @if (!isAsteroidSample()) {
+    @if (s.kind === 'ship') {
+      <section class="scan-panel__section">
+        <span class="scan-panel__label">{{ t.ship }}</span>
+        <span class="scan-panel__value scan-panel__value--accent">{{ s.sample.displayName }}</span>
+      </section>
+      @if (s.sample.encounter?.broadcast; as broadcast) {
+        <section class="scan-panel__section">
+          <span class="scan-panel__label">{{ t.home }}</span>
+          <span class="scan-panel__value">{{ broadcast.homePort }}</span>
+        </section>
+        <section class="scan-panel__section">
+          <span class="scan-panel__label">{{ t.destination }}</span>
+          <span class="scan-panel__value">{{ broadcast.destination }}</span>
+        </section>
+        <section class="scan-panel__section">
+          <span class="scan-panel__label">{{ t.captain }}</span>
+          <span class="scan-panel__value scan-panel__value--primary">{{ broadcast.captainName }}</span>
+        </section>
+        <section class="scan-panel__section">
+          @if (s.sample.encounter?.saved) {
+            <span role="status">{{ t.saved }}</span>
+          } @else {
+            <button type="button" [disabled]="saving()" (click)="saveCaptain.emit(s.sample.id)">
+              {{ saving() ? t.saving : t.add }}
+            </button>
+          }
+        </section>
+      } @else {
+        <p class="scan-panel__section">{{ t.noBroadcast }}</p>
+      }
+    } @else if (!isAsteroidSample()) {
     <section class="scan-panel__section">
       <span class="scan-panel__label">OBJECT</span>
       <span class="scan-panel__value scan-panel__value--primary">{{ objectLine() ?? '---' }}</span>

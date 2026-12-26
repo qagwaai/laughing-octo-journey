@@ -2,7 +2,7 @@ import type { CelestialBodyListItem } from '../../src/app/model/celestial-body-l
 import { TEST_PLAYER } from '../helpers/auth-helper';
 import { characterListResponse as buildCharacterListResponse } from './character-list-scenario';
 import { firstTargetCelestialBodies } from './first-target-full-mission-flow-scenario';
-import { missionUpsertCorrelationEcho } from './mission-session-helpers';
+import { missionUpsertCorrelationEcho, starterScanner } from './mission-session-helpers';
 import { gameJoinResponse } from './shared-session-bootstrap';
 import { SocketIOMock } from './socket-mock';
 
@@ -81,7 +81,7 @@ export function configureShipExteriorResumeMock(mock: SocketIOMock, options: Shi
           name: 'Starter Pod',
           model: 'Scavenger Pod',
           status: 'Damaged',
-          inventory,
+          inventory: [...inventory, starterScanner(SHIP_EXTERIOR_RESUME_CHARACTER_ID, SHIP_EXTERIOR_RESUME_SHIP_ID)],
           spatial: {
             solarSystemId: 'sol',
             frame: 'barycentric',

@@ -1,0 +1,32 @@
+@if (dockCall(); as call) {
+<section
+  class="active-call-dock"
+  [attr.aria-label]="t.dock.label"
+  [attr.data-call-phase]="call.phase"
+  [attr.data-npc-id]="call.npcId"
+  data-testid="active-call-dock"
+>
+  <p class="dock-status" role="status">
+    <span class="dock-label">{{ t.dock.label }}:</span>&ngsp;
+    <strong>{{ call.captainName }}</strong>&ngsp;
+    <span data-testid="active-call-dock-phase">{{ t.shortPhases[call.phase] }}</span>
+  </p>
+  <div class="dock-actions">
+    <button type="button" (click)="returnToCall()" data-testid="active-call-dock-return">{{ t.returnToCall }}</button>
+    @if (live()) {
+    <button
+      type="button"
+      class="dock-hang-up"
+      [disabled]="calls.hangingUp()"
+      [attr.aria-label]="hangUpLabel(call.captainName)"
+      (click)="calls.hangUp()"
+      data-testid="active-call-dock-hang-up"
+    >
+      {{ calls.hangingUp() ? t.hangingUp : t.hangUp }}
+    </button>
+    } @else {
+    <button type="button" (click)="calls.dismiss()" data-testid="active-call-dock-dismiss">{{ t.dismiss }}</button>
+    }
+  </div>
+</section>
+}

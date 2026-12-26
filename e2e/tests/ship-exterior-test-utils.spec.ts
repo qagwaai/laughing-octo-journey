@@ -1,11 +1,15 @@
 import { expect, test } from '@playwright/test';
+import type { ContactListRequest } from '../../src/app/model/contact-list';
+import type { NpcCallRequest } from '../../src/app/model/npc-call';
 import type { ShipExteriorBareSceneTestApi } from '../../src/app/scene/ship-exterior/ship-exterior-bare-scene-test-api';
+import { contactsResponse, openMessageCenterContacts } from '../fixtures/contacts-scenario';
 import { firstTargetCelestialBodies } from '../fixtures/first-target-full-mission-flow-scenario';
 import {
   registerMissionCharacterList,
   registerMissionGameJoin,
   registerMissionList,
   registerMissionShipListByOwner,
+  starterScanner,
 } from '../fixtures/mission-session-helpers';
 import { SocketIOMock } from '../fixtures/socket-mock';
 import { loginViaUI, TEST_PLAYER } from '../helpers/auth-helper';
@@ -20,6 +24,8 @@ declare global {
 const FIRST_TARGET_MISSION_ID = 'first-target';
 const TEST_CHARACTER_ID = 'char-ship-exterior';
 const AUTHORITATIVE_DEBRIS_ID = 'debris-tractor-beam-1';
+// This ID's seeded asteroid mesh is directly in front of the default ship-1 camera.
+const IRON_BODY_ID = 'cb-iron-2913';
 
 function baseDroneInventoryItem() {
   return {
@@ -67,7 +73,7 @@ function sensorArrayInventoryItem() {
 function registerShipExteriorSessionHandlers(
   mock: SocketIOMock,
   options: {
-    missionStatus: 'active' | 'available';
+    missionStatus: 'active' | 'available' | 'completed';
     includeSensorArray?: boolean;
     includeLaunchItemHandler?: boolean;
     includeShipStatus?: boolean;
@@ -82,8 +88,9 @@ function registerShipExteriorSessionHandlers(
     onMissionUpsert,
   } = options;
 
-  const inventory = [baseDroneInventoryItem(), ...(includeSensorArray ? [sensorArrayInventoryItem()] : [])];
+  const inventory = [baseDroneInventoryItem(), includeSensorArray ? sensorArrayInventoryItem() : starterScanner(TEST_CHARACTER_ID)];
   const celestialBodies = firstTargetCelestialBodies(TEST_CHARACTER_ID);
+  celestialBodies[0] = { ...celestialBodies[0], id: IRON_BODY_ID };
   const destroyedBodyIds = new Set<string>();
   const ship = {
     id: 'ship-1',
@@ -123,6 +130,10 @@ function registerShipExteriorSessionHandlers(
     characterId: TEST_CHARACTER_ID,
     ships: [ship],
   });
+  mock.on('encounter-list-request', () => ({
+    event: 'encounter-list-response',
+    data: { success: true, message: '', characterId: TEST_CHARACTER_ID, shipId: ship.id, encounters: [] },
+  }));
 
   mock.on('celestial-body-list-request', () => ({
     event: 'celestial-body-list-response',
@@ -393,7 +404,7 @@ test.describe('Ship Exterior Test Utilities', () => {
       .toBe(true);
   });
 
-  test('scan completion reveals details without setting target lock, while hold-to-lock still works', async ({
+  test('hover reveals Iron only after Forge accepts the scan, without setting a target lock', async ({
     page,
   }) => {
     const mock = new SocketIOMock(page);
@@ -403,21 +414,55 @@ test.describe('Ship Exterior Test Utilities', () => {
       includeSensorArray: true,
     });
 
-    await loginViaUI(page, mock);
-    await new GameShellPage(page).joinGame('Join Game in Progress');
-
-    await expect(page).toHaveURL(/right:opening-cold-boot-scan/, { timeout: 15000 });
-
-    const sampleId = await page.evaluate(() => {
-      const api = window.__shipExteriorBareSceneTestUtils?.legacy;
-      const samples = api?.getAsteroidSamples?.() ?? [];
-      const ironSample = samples.find(
-        (candidate) => (candidate as { revealedMaterial?: { material?: string } }).revealedMaterial?.material === 'Iron',
-      );
-      return ironSample?.id ?? null;
+    const scans: unknown[] = [];
+    const writes: unknown[] = [];
+    mock.on('celestial-body-upsert-request', (request) => {
+      writes.push(request);
+      return { event: 'celestial-body-upsert-response', data: { success: false, message: 'Unexpected write' } };
+    });
+    mock.on('target-scan-request', (request) => {
+      scans.push(request);
+      return {
+        event: 'target-scan-response',
+        data: scans.length === 1
+          ? { success: false, message: 'Refused', reason: 'out-of-range' }
+          : { success: true, message: 'Scan complete', characterId: TEST_CHARACTER_ID, shipId: 'ship-1',
+              targetType: 'asteroid', targetId: IRON_BODY_ID, distanceKm: 16.4 },
+      };
     });
 
-    test.skip(sampleId === null, 'Cold-boot route may legitimately have no asteroid samples yet.');
+    await page.clock.install();
+    await loginViaUI(page, mock);
+    await new GameShellPage(page).joinGame('Join Game in Progress');
+    const canvas = page.locator('canvas.ship-scene-canvas:visible');
+    const hover = async () => {
+      await expect.poll(async () => {
+        await canvas.hover();
+        return page.evaluate(() => window.__shipExteriorBareSceneTestUtils?.legacy.getHoveredAsteroidId());
+      }).toBe(IRON_BODY_ID);
+      await page.clock.fastForward(2500);
+    };
+    const scanState = () => page.evaluate((id) => {
+      const api = window.__shipExteriorBareSceneTestUtils!.legacy;
+      return {
+        scanned: api.getAsteroidSamples().find((sample) => sample.id === id)?.scanned,
+        identify: api.getMissionGateState().steps.find((step) => step.key === 'identify_iron_asteroid')?.status,
+        targeted: api.getTargetedAsteroidId(),
+      };
+    }, IRON_BODY_ID);
+    await hover();
+    await expect(page.getByRole('alert').filter({ hasText: 'Move within sensor range' })).toBeVisible();
+    expect(await scanState()).toEqual({ scanned: false, identify: 'active', targeted: null });
+
+    await hover();
+    await expect.poll(scanState).toEqual({ scanned: true, identify: 'completed', targeted: null });
+    expect(scans).toHaveLength(2);
+    for (const request of scans) {
+      expect(request).toMatchObject({
+        targetType: 'asteroid', targetId: IRON_BODY_ID, shipId: 'ship-1', characterId: TEST_CHARACTER_ID,
+      });
+    }
+    expect(writes).toEqual([]);
 
     const scanStateAfterCompletion = await page.evaluate((id) => {
       const api = window.__shipExteriorBareSceneTestUtils?.legacy;
@@ -426,7 +471,6 @@ test.describe('Ship Exterior Test Utilities', () => {
         return null;
       }
 
-      api.forceCompleteIronScan(id);
       const sample = api.getAsteroidSamples().find((candidate) => candidate.id === id);
       const holdStarted = api.beginAsteroidTargetHold(id);
       const holdCandidate = api.getTargetHoldCandidateId();
@@ -439,44 +483,126 @@ test.describe('Ship Exterior Test Utilities', () => {
         holdCandidate,
         holdStarted,
       };
-    }, sampleId);
+    }, IRON_BODY_ID);
 
     expect(scanStateAfterCompletion).not.toBeNull();
     expect(scanStateAfterCompletion?.scanned).toBe(true);
     expect(scanStateAfterCompletion?.scanProgress).toBe(100);
     expect(scanStateAfterCompletion?.targeted).toBeNull();
-    expect(scanStateAfterCompletion?.holdCandidate).toBe(sampleId);
+    expect(scanStateAfterCompletion?.holdCandidate).toBe(IRON_BODY_ID);
     expect(scanStateAfterCompletion?.holdStarted).toBe(true);
   });
 
-  test('ship scan utility exposes jaxs ship and completes scan without changing asteroid target lock state', async ({
-    page,
-  }) => {
+  test('debug TARGET IRON requests a real Forge scan and targets the Iron only after success', async ({ page }) => {
     const mock = new SocketIOMock(page);
     await mock.setup();
-    registerShipExteriorSessionHandlers(mock, {
-      missionStatus: 'active',
-      includeSensorArray: true,
+    registerShipExteriorSessionHandlers(mock, { missionStatus: 'active', includeSensorArray: true });
+
+    const scans: Array<{ targetType?: string; targetId?: string }> = [];
+    const writes: unknown[] = [];
+    mock.on('celestial-body-upsert-request', (request) => {
+      writes.push(request);
+      return { event: 'celestial-body-upsert-response', data: { success: false, message: 'Unexpected write' } };
+    });
+    const responses = [
+      () => ({ success: false, message: 'Refused', reason: 'out-of-range' }),
+      () => ({ success: true, message: 'Scan complete', characterId: TEST_CHARACTER_ID, shipId: 'ship-1',
+        targetType: 'asteroid', targetId: 'some-other-body', distanceKm: 16.4 }),
+      (targetId?: string) => ({ success: true, message: 'Scan complete', characterId: TEST_CHARACTER_ID, shipId: 'ship-1',
+        targetType: 'asteroid', targetId, distanceKm: 16.4 }),
+    ];
+    mock.on('target-scan-request', (request) => {
+      const payload = request as { targetType?: string; targetId?: string };
+      scans.push(payload);
+      return { event: 'target-scan-response', data: responses[scans.length - 1](payload.targetId) };
     });
 
     await loginViaUI(page, mock);
     await new GameShellPage(page).joinGame('Join Game in Progress');
-    await expect(page).toHaveURL(/right:opening-cold-boot-scan/, { timeout: 15000 });
+    const targetIron = page.getByRole('button', { name: 'TARGET IRON' });
+    await expect(targetIron).toBeEnabled();
+    const state = () => page.evaluate((id) => {
+      const api = window.__shipExteriorBareSceneTestUtils!.legacy;
+      return {
+        scanned: api.getAsteroidSamples().find((sample) => sample.id === id)?.scanned,
+        identify: api.getMissionGateState().steps.find((step) => step.key === 'identify_iron_asteroid')?.status,
+        targeted: api.getTargetedAsteroidId(),
+      };
+    }, IRON_BODY_ID);
+    const unchanged = { scanned: false, identify: 'active', targeted: null };
 
-    await expect
-      .poll(
-        async () =>
-          page.evaluate(() => {
-            const api = window.__shipExteriorBareSceneTestUtils?.legacy;
-            return api?.getScannableShipSamples?.().length ?? 0;
-          }),
-        { timeout: 15_000 },
-      )
-      .toBeGreaterThan(0);
+    await targetIron.click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Move within sensor range' })).toBeVisible();
+    expect(await state()).toEqual(unchanged);
+
+    await targetIron.click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Ship communications unavailable' })).toBeVisible();
+    expect(await state()).toEqual(unchanged);
+
+    await targetIron.click();
+    await expect.poll(state).toEqual({ scanned: true, identify: 'completed', targeted: IRON_BODY_ID });
+    await expect(page.getByText('Scan an iron asteroid before targeting it.')).toHaveCount(0);
+    expect(scans).toHaveLength(3);
+    for (const request of scans) {
+      expect(request).toMatchObject({
+        targetType: 'asteroid', targetId: IRON_BODY_ID, shipId: 'ship-1', characterId: TEST_CHARACTER_ID,
+      });
+    }
+    expect(writes).toEqual([]);
+  });
+
+  function registerJaxEncounter(mock: SocketIOMock) {
+    const actor = { success: true, message: '', characterId: TEST_CHARACTER_ID, shipId: 'ship-1' };
+    const encounter = {
+      encounterId: 'encounter-7', shipId: 'npc-ship', ownerType: 'npc-friendly', label: 'Unidentified mining ship',
+      model: 'Mining Skiff', tier: 1, distanceKm: 10.64, broadcast: null, saved: false,
+      spatial: { solarSystemId: 'sol', frame: 'barycentric', positionKm: { x: 999991, y: 1.4, z: 5.5 }, epochMs: 1 },
+    };
+    const broadcast = {
+      npcId: 'npc-jax', captainName: 'Jax', shipName: 'Prospector’s Luck',
+      homePort: 'Mars Station', destination: 'Local mining site',
+    };
+    const adds: unknown[] = [];
+    let identified = false;
+    const snapshot = () => ({ ...encounter, broadcast: identified ? broadcast : null, saved: adds.length > 0 });
+    mock.on('encounter-list-request', () => ({
+      event: 'encounter-list-response', data: { ...actor, encounters: [snapshot()] },
+    }));
+    mock.on('target-scan-request', (request) => {
+      const { targetId, targetType } = request as { targetId: string; targetType: string };
+      if (targetType === 'ship' && targetId === encounter.encounterId) identified = true;
+      return {
+        event: 'target-scan-response',
+        data: {
+          ...actor, targetId, targetType, distanceKm: encounter.distanceKm,
+          ...(targetType === 'ship' && { encounter: snapshot() }),
+        },
+      };
+    });
+    mock.on('contact-add-request', (request) => {
+      adds.push(request);
+      return { event: 'contact-add-response', data: { ...actor, saved: true, npcId: broadcast.npcId } };
+    });
+    return { actor, adds, snapshot, broadcast };
+  }
+
+  test('scans the fleet encounter, reopens it and saves Jax without changing asteroid target lock', async ({
+    page,
+  }) => {
+    const mock = new SocketIOMock(page);
+    await mock.setup();
+    registerShipExteriorSessionHandlers(mock, { missionStatus: 'active', includeSensorArray: true });
+    const { adds } = registerJaxEncounter(mock);
+    await page.clock.install();
+    await loginViaUI(page, mock);
+    await new GameShellPage(page).joinGame('Join Game in Progress');
+    await expect(page).toHaveURL(/right:opening-cold-boot-scan/, { timeout: 15000 });
+    const scan = page.getByRole('button', { name: /Scan.*Unidentified mining ship/i });
+    await expect(scan).toBeVisible();
 
     const initialState = await page.evaluate(() => {
       const api = window.__shipExteriorBareSceneTestUtils?.legacy;
-      const jaxsShip = api?.getScannableShipSamples().find((sample) => sample.id === 'jaxs-ship') ?? null;
+      const jaxsShip = api?.getScannableShipSamples().find((sample) => sample.id === 'encounter-7') ?? null;
       return {
         jaxsShip,
         targetedAsteroidId: api?.getTargetedAsteroidId() ?? null,
@@ -485,25 +611,35 @@ test.describe('Ship Exterior Test Utilities', () => {
     });
 
     expect(initialState.jaxsShip).toMatchObject({
-      id: 'jaxs-ship',
+      id: 'encounter-7',
       scanned: false,
       scanProgress: 0,
     });
     expect(initialState.targetedAsteroidId).toBeNull();
     expect(initialState.targetHoldCandidateId).toBeNull();
 
-    const completionResult = await page.evaluate(() => {
-      const api = window.__shipExteriorBareSceneTestUtils?.legacy;
-      return api?.forceCompleteShipScan('jaxs-ship') ?? false;
-    });
-
-    expect(completionResult).toBe(true);
+    const panel = page.locator('app-asteroid-scan-detail-panel');
+    await expect(panel).not.toContainText('Jax');
+    await scan.click();
+    await expect(scan).toBeDisabled();
+    await page.clock.fastForward(2500);
+    await expect(panel).toContainText('Prospector’s Luck');
+    await expect(panel).toContainText('Mars Station');
+    await expect(panel).toContainText('Local mining site');
+    await expect(panel).toContainText('Jax');
+    await panel.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(panel).not.toContainText('Jax');
+    await page.getByRole('button', { name: /View scan.*Prospector/i }).click();
+    expect(adds).toHaveLength(0);
+    await panel.getByRole('button', { name: 'Add to Contacts' }).click();
+    await expect(panel).toContainText('Saved to Contacts');
+    expect(adds).toEqual([expect.objectContaining({ encounterId: 'encounter-7', npcId: 'npc-jax' })]);
 
     await expect
       .poll(async () =>
         page.evaluate(() => {
           const api = window.__shipExteriorBareSceneTestUtils?.legacy;
-          const jaxsShip = api?.getScannableShipSamples().find((sample) => sample.id === 'jaxs-ship') ?? null;
+          const jaxsShip = api?.getScannableShipSamples().find((sample) => sample.id === 'encounter-7') ?? null;
           return {
             scanned: jaxsShip?.scanned ?? false,
             scanProgress: jaxsShip?.scanProgress ?? 0,
@@ -518,6 +654,113 @@ test.describe('Ship Exterior Test Utilities', () => {
         targetedAsteroidId: null,
         targetHoldCandidateId: null,
       });
+  });
+
+  test('resumes a skipped Jax scan, refreshes open Contacts and unlocks The Local Hub on answer', async ({ page }) => {
+    const mock = new SocketIOMock(page);
+    await mock.setup();
+    registerShipExteriorSessionHandlers(mock, { missionStatus: 'completed' });
+    const { actor, snapshot, broadcast } = registerJaxEncounter(mock);
+    const { npcId, captainName } = broadcast;
+    const distanceKm = snapshot().distanceKm;
+    const delay = { distanceKm, oneWaySeconds: distanceKm / 299792.458 };
+    const actions: NpcCallRequest[] = [];
+    let answered = false;
+    mock.on('list-missions-request', () => {
+      const encounter = snapshot();
+      const objective = answered ? 'completed' : encounter.saved ? 'call' : encounter.broadcast ? 'add' : 'scan';
+      return {
+        event: 'list-missions-response',
+        data: {
+          success: true, message: '', playerName: TEST_PLAYER, characterId: TEST_CHARACTER_ID,
+          missions: [
+            { missionId: FIRST_TARGET_MISSION_ID, status: 'completed' },
+            { missionId: 'jax-first-call', status: answered ? 'completed' : 'active' },
+          ],
+          firstCall: { assigneeCharacterId: TEST_CHARACTER_ID, encounterId: encounter.encounterId, objective },
+        },
+      };
+    });
+    mock.on('contact-list-request', (request) => ({
+      event: 'contact-list-response',
+      data: contactsResponse(request as ContactListRequest, snapshot().saved ? [{
+        npcId, name: captainName, status: 'available', saved: true, callable: true, callReason: null, ...delay,
+      }] : []),
+    }));
+    mock.on('npc-bust-read-request', () => ({
+      event: 'npc-bust-read-response',
+      data: {
+        success: true, message: '', npcId, deterministicSeed: 'npc-jax-v1',
+        descriptor: {
+          schemaVersion: 'sw-15-m1-v1', presetVersion: 'v1', faceShape: 'angular', skinTone: 'medium',
+          hairStyle: 'short-crop', hairColor: 'silver', eyeStyle: 'almond', eyeColor: 'amber',
+          expressionPreset: 'warm', apparelAccent: 'none', facialHair: 'full-beard', scar: 'brow-left', tattoo: 'none',
+        },
+      },
+    }));
+    mock.on('call-log-request', () => ({
+      event: 'call-log-response',
+      data: { ...actor, hasMore: false, entries: actions.length ? [{
+        callId: actions[0].callId, characterId: TEST_CHARACTER_ID, shipId: actor.shipId,
+        speakerName: 'Scout Alpha', npcId, captainName, startedAt: '2026-12-22T10:00:00Z',
+        answeredAt: answered ? '2026-12-22T10:00:01Z' : null,
+        outcome: actions.at(-1)?.action === 'hang-up' ? 'hung-up' : answered ? 'answered' : 'connecting',
+      }] : [] },
+    }));
+    mock.on('npc-call-request', (request) => {
+      const turn = request as NpcCallRequest;
+      actions.push(turn);
+      if (turn.action === 'poll') answered = true;
+      const ended = turn.action === 'hang-up';
+      return {
+        event: 'npc-call-response',
+        data: { ...actor, call: {
+          callId: turn.callId, npcId, ...delay, notice: null,
+          state: ended ? 'hung-up' : answered ? 'answered' : 'connecting',
+          revision: ended ? 2 : answered ? 1 : 0,
+          line: answered && !ended ? 'Hello! Looks like you might be in a bit of trouble...' : null,
+          choices: answered && !ended ? [{ choiceId: 'repairs', text: 'Where can I get repairs?' }] : [],
+        } },
+      };
+    });
+    await page.clock.install();
+    await loginViaUI(page, mock);
+    const shell = new GameShellPage(page);
+    await shell.joinGame('Join Game in Progress');
+    await expect(page).toHaveURL(/right:mission-board/);
+    const board = page.locator('app-mission-board-page');
+    await expect(board.locator('.mission-item--locked').filter({ hasText: 'The Local Hub' })).toBeVisible();
+    await board.getByRole('button', { name: 'Close panel' }).click();
+    await expect(board).not.toBeAttached();
+    await openMessageCenterContacts(page);
+    await expect(page.getByTestId('contacts-empty')).toBeVisible();
+    const objective = page.locator('.ship-exterior-bare-scene__objective');
+    await page.getByRole('button', { name: /Scan.*Unidentified mining ship/i }).click();
+    await page.clock.fastForward(10_100);
+    await expect(objective).toContainText('Select the identified ship');
+    await page.getByRole('button', { name: 'Add to Contacts' }).click();
+    const videoCall = page.getByRole('button', { name: 'Video call Jax' });
+    await expect(videoCall).toBeEnabled();
+    await shell.openMissionBoard();
+    await expect(board).toContainText('start a video call with Jax');
+    await openMessageCenterContacts(page);
+    await videoCall.click();
+    await expect(page.getByTestId('active-call')).toHaveAttribute('data-npc-id', npcId);
+    await expect(page.getByTestId('call-line')).toHaveText('Jax: Hello! Looks like you might be in a bit of trouble...');
+    const portrait = page.getByTestId('call-portrait');
+    await expect(portrait).toHaveAttribute('src', '/images/portraits/angular__medium__short-crop__silver__almond__amber__warm__none__full-beard__brow-left__none.jpeg');
+    await expect(portrait).toHaveJSProperty('naturalWidth', 1024);
+    await expect(board.locator('[data-lane-item="available"]').filter({ hasText: 'The Local Hub' })).toBeVisible();
+    await board.getByRole('button', { name: 'Close panel' }).click();
+    await expect(board).not.toBeAttached();
+    await expect(page.locator('canvas.ship-scene-canvas:visible')).toBeVisible();
+    expect(actions[0]).toMatchObject({ action: 'dial', characterId: TEST_CHARACTER_ID, shipId: 'ship-1', npcId });
+    expect(actions.some((turn) => turn.action === 'reply')).toBe(false);
+    await page.getByTestId('call-hang-up').click();
+    const log = page.getByTestId('call-log-table').locator('[data-outcome="hung-up"][data-npc-id="npc-jax"]');
+    await expect(log).toContainText('Scout Alpha');
+    await expect(log).toHaveAttribute('data-call-id', actions[0].callId);
+    expect(new Set(actions.map((turn) => turn.callId)).size).toBe(1);
   });
 
   test('debris scan utility completes scan without changing asteroid target lock state', async ({ page }) => {

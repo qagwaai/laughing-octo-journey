@@ -34,17 +34,40 @@
   <section class="ship-exterior-bare-scene__objective" aria-live="polite">
     <p>{{ objectiveMessage() }}</p>
     <div class="ship-exterior-bare-scene__objective-actions">
-      <button
-        type="button"
-        class="ship-exterior-bare-scene__target-btn"
-        (click)="selectFirstScannedIronTargetForTest()"
-      >
-        TARGET IRON
-      </button>
+      @for (ship of localEncounters(); track ship.encounterId) {
+        <button
+          type="button"
+          class="ship-exterior-bare-scene__target-btn"
+          [disabled]="!ship.broadcast && (!scanner() || !!scanningShip())"
+          (click)="selectEncounter(ship)"
+        >
+          {{ ship.broadcast ? encounterText.details : scanningShip() === ship.encounterId ? encounterText.scanning : encounterText.scan }}
+          · {{ ship.broadcast?.shipName ?? ship.label }}
+        </button>
+      }
+      @if (showDebugButton) {
+        <button
+          type="button"
+          class="ship-exterior-bare-scene__target-btn"
+          [disabled]="!scanner()"
+          (click)="selectFirstScannedIronTargetForTest()"
+        >
+          {{ encounterText.targetIron }}
+        </button>
+      }
     </div>
   </section>
 
-  @if (activeLaunchToast(); as toast) {
+  @if (discovery.listError() || discovery.error(); as error) {
+    <section class="ship-exterior-bare-scene__toast ship-exterior-bare-scene__toast--error" role="alert">
+      {{ error }}
+      @if (discovery.listError()) {
+        <button type="button" (click)="discovery.refresh()">{{ encounterText.retry }}</button>
+      } @else {
+        <button type="button" (click)="discovery.error.set(null)">{{ encounterText.close }}</button>
+      }
+    </section>
+  } @else if (activeLaunchToast(); as toast) {
     <section
       class="ship-exterior-bare-scene__toast"
       [class.ship-exterior-bare-scene__toast--error]="toast.tone === 'error'"
@@ -66,7 +89,12 @@
     (focusin)="onViewportFocusIn($event)"
     (focusout)="onViewportFocusOut($event)"
   >
-    <app-asteroid-scan-detail-panel [sample]="activeScanDetailSample()" />
+    <app-asteroid-scan-detail-panel
+      [sample]="activeScanDetailSample()"
+      [saving]="discovery.saving()"
+      (dismiss)="pinnedShip.set(null)"
+      (saveCaptain)="discovery.saveCaptain($event)"
+    />
     @if (sceneEmptyState(); as emptyState) {
       <div class="ship-exterior-bare-scene__empty-state" role="status" aria-live="polite">
         <p class="ship-exterior-bare-scene__empty-state-title">{{ emptyState.title }}</p>

@@ -1059,6 +1059,21 @@ describe('ViewerScenePage', () => {
     );
   });
 
+  it('targets a distant NPC at its supplied position without adding it to the owned fleet', () => {
+    const { component } = setup({ playerName: 'Pioneer', solarSystemId: 'sol' });
+    const encounter = {
+      id: 'npc-ship', name: 'Unidentified mining ship', model: 'Mining Skiff', tier: 1,
+      spatial: { solarSystemId: 'sol', frame: 'barycentric', positionKm: { x: 399999991, y: 1.4, z: 5.5 }, epochMs: 1 },
+    } as const;
+    vi.spyOn(component['discovery'], 'shipsIn').mockReturnValue([encounter]);
+    component['forceHeroMode'].set(false);
+    component['ships'].set([]);
+    TestBed.inject(ViewerTargetService).target(encounter.id);
+    expect(component['sceneInputs']()).toMatchObject({ ships: [encounter], targetBodyId: encounter.id });
+    expect(component['sceneInputs']().activeShipId).not.toBe(encounter.id);
+    expect(component['ships']()).toEqual([]);
+  });
+
   it('keeps original scene bodies and ships when QA mode is disabled', () => {
     const { component } = setup({ playerName: 'Pioneer', solarSystemId: 'sol' });
     component['viewerQaEnabled'].set(false);

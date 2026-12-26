@@ -1269,9 +1269,8 @@ describe('ShipViewInventoryPage', () => {
 
     component['refreshShipFromServer']();
 
-    expect(upsertItemSpy).toHaveBeenCalledTimes(3);
     const itemTypes = upsertItemSpy.mock.calls.map((args) => args[0].item.itemType).sort();
-    expect(itemTypes).toEqual(['expendable-dart-drone', 'sensor-array', 'ship-tractor-beam'].sort());
+    expect(itemTypes).toEqual(['expendable-dart-drone', 'sensor-array', 'ship-tractor-beam', 'transponder']);
     expect(refreshCallCount).toBe(2);
   });
 

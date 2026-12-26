@@ -1,0 +1,153 @@
+<div class="calls-panel" data-testid="calls-panel">
+  <p class="simulated-note">{{ t.simulatedNotice }}</p>
+  @if (call(); as call) {
+  <section
+    class="active-call"
+    [attr.aria-label]="fill(t.activeCallLabel, call.captainName)"
+    [attr.data-call-phase]="call.phase"
+    [attr.data-npc-id]="call.npcId"
+    data-testid="active-call"
+  >
+    <p class="call-state" role="status" data-testid="call-state">{{ phaseText() }}</p>
+    <div class="portrait-frame" [class.disconnected]="call.phase === 'disconnected'">
+      @if (showPortrait()) {
+      <img
+        [src]="portraitSrc()"
+        [alt]="fill(t.portraitAlt, call.captainName)"
+        width="240"
+        height="240"
+        (error)="portraitFailed()"
+        data-testid="call-portrait"
+      />
+      } @else {
+      <div class="portrait-placeholder" data-testid="call-portrait-placeholder">
+        {{ call.phase === 'dialing' || call.phase === 'connecting' ? t.portraitConnecting : t.portraitUnavailable }}
+      </div>
+      } @if (call.phase === 'disconnected') {
+      <div class="disconnected-overlay" data-testid="call-disconnected-overlay">{{ t.disconnectedOverlay }}</div>
+      } @if (live()) {
+      <button
+        type="button"
+        class="hang-up"
+        [disabled]="calls.hangingUp()"
+        [attr.aria-label]="fill(t.hangUpLabel, call.captainName)"
+        (click)="hangUp()"
+        data-testid="call-hang-up"
+      >
+        {{ calls.hangingUp() ? t.hangingUp : t.hangUp }}
+      </button>
+      }
+    </div>
+    @if (delayText(); as delay) {
+    <p class="signal-delay" data-testid="call-delay">{{ delay }}</p>
+    } @if (noticeText(); as notice) {
+    <p class="call-notice" data-testid="call-notice">{{ notice }}</p>
+    }
+    <div class="dialogue" aria-live="polite">
+      @if (call.lastReply) {
+      <p class="last-reply" data-testid="call-last-reply">
+        <span class="speaker">{{ t.dialogue.yourReply }}</span> {{ call.lastReply }}
+      </p>
+      } @if (call.line) {
+      <p class="npc-line" data-testid="call-line"><span class="speaker">{{ call.captainName }}:</span> {{ call.line }}</p>
+      }
+    </div>
+    @if (call.phase === 'answered' && call.choices.length) {
+    <div class="choices" role="group" [attr.aria-label]="t.dialogue.choicesLabel" data-testid="call-choices">
+      @for (choice of call.choices; track choice.choiceId) {
+      <button type="button" [attr.data-choice-id]="choice.choiceId" [disabled]="!calls.canReply()" (click)="reply(choice.choiceId)">
+        {{ choice.text }}
+      </button>
+      }
+    </div>
+    } @if (call.phase === 'answered' && calls.questionsEnabled()) {
+    <form class="question-form" (submit)="ask($event)" data-testid="call-question-form">
+      <label for="call-question">{{ fill(t.dialogue.questionLabel, call.captainName) }}</label>
+      <p id="call-question-hint" class="hint">{{ fill(t.dialogue.questionHint, call.captainName) }}</p>
+      <textarea
+        #question
+        id="call-question"
+        rows="2"
+        [attr.maxlength]="maxQuestionLength"
+        [placeholder]="t.dialogue.questionPlaceholder"
+        [value]="questionText()"
+        [disabled]="!calls.canReply()"
+        (input)="questionText.set(question.value)"
+        aria-describedby="call-question-hint call-question-remaining"
+        data-testid="call-question"
+      ></textarea>
+      <div class="question-actions">
+        <span id="call-question-remaining" class="hint">{{ remainingText() }}</span>
+        <button type="submit" [disabled]="!canAsk()" data-testid="call-ask">{{ t.dialogue.send }}</button>
+      </div>
+    </form>
+    }
+    <p class="call-status" role="status" data-testid="call-status">{{ statusText() }}</p>
+    @if (!live()) {
+    <div class="call-actions">
+      <button type="button" [disabled]="!canCallAgain()" (click)="callAgain()" data-testid="call-again">{{ t.callAgain }}</button>
+      <button type="button" (click)="dismiss()" data-testid="call-dismiss">{{ t.dismiss }}</button>
+    </div>
+    }
+  </section>
+  } @else {
+  <div class="call-idle" data-testid="call-idle">
+    <p>{{ t.idle }}</p>
+    <a
+      [routerLink]="[{ outlets: { left: ['contacts'] } }]"
+      [relativeTo]="null"
+      [state]="navigationState()"
+      [preserveFragment]="true"
+    >
+      {{ t.openContacts }}
+    </a>
+  </div>
+  }
+
+  <section class="call-log" aria-labelledby="call-log-title" [attr.aria-busy]="logLoading() || logLoadingMore()" data-testid="call-log">
+    <div class="call-log-header">
+      <h3 id="call-log-title">{{ t.log.title }}</h3>
+      <button type="button" [disabled]="!scope() || logLoading()" (click)="refreshLog()">{{ t.log.refresh }}</button>
+    </div>
+    <p>{{ t.log.description }}</p>
+    @if (!scope()) {
+    <p role="status" data-testid="call-log-ship-required">{{ t.shipRequired }}</p>
+    } @else if (logError()) {
+    <p role="alert" data-testid="call-log-error">{{ logError() }}</p>
+    <button type="button" (click)="refreshLog()">{{ t.log.retry }}</button>
+    } @else if (logLoading() && !entries().length) {
+    <p role="status" data-testid="call-log-loading">{{ t.log.loading }}</p>
+    } @else if (!logLoading() && !entries().length) {
+    <p role="status" data-testid="call-log-empty">{{ t.log.empty }}</p>
+    } @if (entries().length) {
+    <div class="table-scroll">
+      <table data-testid="call-log-table">
+        <thead>
+          <tr>
+            <th scope="col">{{ t.log.time }}</th>
+            <th scope="col">{{ t.log.speaker }}</th>
+            <th scope="col">{{ t.log.captain }}</th>
+            <th scope="col">{{ t.log.outcome }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (entry of entries(); track entry.callId) {
+          <tr [attr.data-call-id]="entry.callId" [attr.data-npc-id]="entry.npcId" [attr.data-outcome]="entry.outcome">
+            <td><time [attr.datetime]="entry.startedAt">{{ callTime(entry.startedAt) }}</time></td>
+            <td>{{ entry.speakerName }}</td>
+            <td>{{ entry.captainName }}</td>
+            <td>{{ outcomeText(entry) }}</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    } @if (logHasMore()) {
+    <button type="button" [disabled]="logLoading() || logLoadingMore()" (click)="loadMoreLog()" data-testid="call-log-more">
+      {{ logLoadingMore() ? t.log.loadingMore : logMoreError() ? t.log.retryMore : t.log.loadMore }}
+    </button>
+    } @if (logMoreError()) {
+    <p role="alert" data-testid="call-log-more-error">{{ logMoreError() }}</p>
+    }
+  </section>
+</div>

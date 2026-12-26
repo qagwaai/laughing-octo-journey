@@ -32,6 +32,36 @@ this browser, never the password.
 - Failed logins leave the saved handle unchanged.
 - The label and help text are available in English and Italian.
 
+### Message Center
+
+Open **Message Center** beside Character Profile in the operations menu.
+It lands on **Overview**, which distinguishes working **Contacts** from the
+forthcoming **Inbox**, **Sent**, **Calls** (voice and video), and **Relays**.
+All sections are navigable, but only Contacts loads real character-scoped data.
+The other sections explicitly say they are not yet available: they do not
+simulate inboxes, sent messages, delivery, calls, reachability, relay networks,
+connectivity, or timing estimates. Relay-based communication and speed-of-light
+delay are future scope, with no future API or delay mechanics assumed here.
+
+Use the section links to browse the active character's saved NPC contacts.
+Switch characters through the existing Logout / character-list flow.
+Message Center and its sections change only the left pane, preserving the primary
+scene, right outlet, and fragment. The existing guarded `left:contacts` route
+remains supported; the rail entry always opens the Message Center overview.
+
+Search runs across all saved contacts; **Load more** requests the next page.
+**Refresh** restarts the current search from the first page, recovering from
+page shifts when names or contacts change. Unavailable NPCs keep their latest
+authoritative name with a separate localized status. Empty books, no matches,
+loading and errors are distinct; failed reads never produce a fallback list.
+Navigation, feature availability, controls and status text are available in English and Italian.
+Unavailable means a confirmed missing NPC record, not death or call reachability;
+calls and other gameplay availability are outside M1.
+
+The consumer uses the served `contact-list-request` / `contact-list-response`
+OpenAPI contract. Persistence, ownership authorization and durable latest-name
+history remain backend responsibilities; mocked tests do not prove live storage.
+
 ### Game settings
 
 Open **Settings** (the gear icon immediately above **Logout**) in the operations

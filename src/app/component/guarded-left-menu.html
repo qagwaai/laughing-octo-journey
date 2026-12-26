@@ -22,6 +22,8 @@
     type="button"
     (click)="navigateLeft(item.route)"
     [class.logout]="item.logout"
+    [class.is-active]="item.route === activeRoute"
+    [attr.aria-current]="item.route === activeRoute ? 'page' : null"
     [class.is-guided-target]="isGuidanceActiveForItem(item.route)"
     [class.is-disabled]="disableNonLogout && !item.logout && item.route !== 'settings'"
     [disabled]="disableNonLogout && !item.logout && item.route !== 'settings'"

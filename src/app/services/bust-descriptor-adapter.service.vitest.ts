@@ -4,10 +4,13 @@ import {
   CHARACTER_BUST_CREATE_RESPONSE_EVENT,
   CHARACTER_BUST_READ_REQUEST_EVENT,
   CHARACTER_BUST_READ_RESPONSE_EVENT,
+  CHARACTER_BUST_UPDATE_REQUEST_EVENT,
   CHARACTER_BUST_UPDATE_RESPONSE_EVENT,
   NPC_BUST_CREATE_REQUEST_EVENT,
   NPC_BUST_CREATE_RESPONSE_EVENT,
+  NPC_BUST_READ_REQUEST_EVENT,
   NPC_BUST_READ_RESPONSE_EVENT,
+  NPC_BUST_UPDATE_REQUEST_EVENT,
   NPC_BUST_UPDATE_RESPONSE_EVENT,
   type BustValidationErrorResponse,
   type CharacterBustCreateRequest,
@@ -45,6 +48,8 @@ const DEFAULT_BUST_DESCRIPTOR = {
   schemaVersion: 'sw-15-m1-v1' as const,
   ...DEFAULT_BUST_DESCRIPTOR_INPUT,
 };
+
+const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type Listener<T = unknown> = (payload: T) => void;
 
@@ -116,8 +121,7 @@ describe('BustDescriptorAdapterService', () => {
       eventName: CHARACTER_BUST_CREATE_REQUEST_EVENT,
       payload: expect.objectContaining({
         ...request,
-        correlationId: expect.any(String),
-        correlationSource: 'bust-descriptor-adapter.createCharacterBust',
+        correlationId: expect.stringMatching(UUID_V4_PATTERN),
         requestIdentity: {
           operation: 'character-bust-create',
           entityType: 'character-bust',
@@ -145,6 +149,62 @@ describe('BustDescriptorAdapterService', () => {
 
     expect(received).toEqual(hardRejectResponse);
     expect(socketService.listenerCount(CHARACTER_BUST_CREATE_RESPONSE_EVENT)).toBe(0);
+  });
+
+  it('emits only served request schema keys with a UUID v4 correlationId for all six operations', () => {
+    const characterRequest = { playerName: 'PilotOne', sessionKey: 'session-123', characterId: 'character-1' };
+    const npcRequest = { playerName: 'AdminUser', sessionKey: 'session-admin-1', npcId: 'npc-merchant-001' };
+    const npcSeedFields = {
+      deterministicSeed: 'seed-1',
+      presetVersion: 'v1',
+      overrides: { expressionPreset: 'stern' as const },
+    };
+
+    service.createCharacterBust({ ...characterRequest, descriptor: DEFAULT_BUST_DESCRIPTOR_INPUT }).subscribe();
+    service.readCharacterBust(characterRequest).subscribe();
+    service.updateCharacterBust({ ...characterRequest, descriptor: DEFAULT_BUST_DESCRIPTOR_INPUT }).subscribe();
+    service.createNpcBust({ ...npcRequest, ...npcSeedFields }).subscribe();
+    service.readNpcBust(npcRequest).subscribe();
+    service.updateNpcBust({ ...npcRequest, ...npcSeedFields }).subscribe();
+
+    const characterWriteKeys = [
+      'characterId',
+      'correlationId',
+      'descriptor',
+      'playerName',
+      'requestIdentity',
+      'sessionKey',
+    ];
+    const characterReadKeys = ['characterId', 'correlationId', 'playerName', 'requestIdentity', 'sessionKey'];
+    const npcWriteKeys = [
+      'correlationId',
+      'deterministicSeed',
+      'npcId',
+      'overrides',
+      'playerName',
+      'presetVersion',
+      'requestIdentity',
+      'sessionKey',
+    ];
+    const npcReadKeys = ['correlationId', 'npcId', 'playerName', 'requestIdentity', 'sessionKey'];
+    expect(
+      socketService.emittedEvents.map(({ eventName, payload }) => [eventName, Object.keys(payload as object).sort()]),
+    ).toEqual([
+      [CHARACTER_BUST_CREATE_REQUEST_EVENT, characterWriteKeys],
+      [CHARACTER_BUST_READ_REQUEST_EVENT, characterReadKeys],
+      [CHARACTER_BUST_UPDATE_REQUEST_EVENT, characterWriteKeys],
+      [NPC_BUST_CREATE_REQUEST_EVENT, npcWriteKeys],
+      [NPC_BUST_READ_REQUEST_EVENT, npcReadKeys],
+      [NPC_BUST_UPDATE_REQUEST_EVENT, npcWriteKeys],
+    ]);
+
+    const correlationIds = socketService.emittedEvents.map(
+      ({ payload }) => (payload as { correlationId: string }).correlationId,
+    );
+    for (const correlationId of correlationIds) {
+      expect(correlationId).toMatch(UUID_V4_PATTERN);
+    }
+    expect(new Set(correlationIds).size).toBe(6);
   });
 
   it('reads character busts and ignores mismatched correlated responses', () => {
