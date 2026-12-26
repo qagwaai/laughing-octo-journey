@@ -28,5 +28,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Typecheck
+        run: |
+          npx tsc --version
+          npm run typecheck
+
       - name: Run Vitest unit suite
         run: npm run test:vitest
