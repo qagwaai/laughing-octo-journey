@@ -8,13 +8,8 @@ export type ViewerShipMeshKind = 'glb' | 'generic';
 
 const SCAVENGER_POD_ASSET_PATH = resolveShipAssetPath('scavenger-pod') ?? 'models/ships/scavenger-pod.glb';
 
-function normalizeShipModelToken(model: string): string {
-  return model.trim().toLowerCase().replace(/\s+/g, ' ').replace(/\s/g, '-');
-}
-
 export function resolveViewerShipMeshKind(model: unknown): ViewerShipMeshKind {
-  const key = normalizeShipModelToken(coerceShipModel(model));
-  return resolveShipAssetPath(key) !== null ? 'glb' : 'generic';
+  return resolveShipAssetPath(coerceShipModel(model)) !== null ? 'glb' : 'generic';
 }
 
 @Component({
@@ -76,6 +71,6 @@ export class ViewerShipMesh {
   protected readonly meshKind = computed(() => resolveViewerShipMeshKind(this.model()));
 
   protected readonly assetPath = computed(
-    () => resolveShipAssetPath(normalizeShipModelToken(coerceShipModel(this.model()))) ?? '',
+    () => resolveShipAssetPath(coerceShipModel(this.model())) ?? '',
   );
 }

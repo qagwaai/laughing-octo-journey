@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ShipExteriorMissionGateState } from '../../mission/ship-exterior-mission';
 import type { FloatingDebrisItem } from '../../model/floating-debris-item';
+import type { ShipEncounter } from '../../model/encounter';
 import type { AsteroidKinematics } from '../../model/math/asteroid-kinematics';
 import type { CelestialBodyLocation } from '../../model/math/celestial-body-location';
 import type { Triple } from '../../model/shared/triple';
@@ -53,6 +54,7 @@ export interface ShipSceneAsteroidState {
 export interface ShipSceneScannableShipSample {
   id: string;
   displayName: string;
+  encounter?: ShipEncounter;
   modelAssetPath?: string | null;
   scanned: boolean;
   scanProgress: number;

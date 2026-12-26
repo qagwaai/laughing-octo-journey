@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { locale } from '../i18n/locale';
 import {
   MISSION_LIST_REQUEST_EVENT,
   MISSION_LIST_RESPONSE_EVENT,
@@ -7,7 +8,7 @@ import {
   type MissionListResponse,
 } from '../model/mission-list';
 import { appLogger } from './logger';
-import { createCorrelationId, matchesBasicRequestIdentity, normalizeIdentityValue } from './socket-correlation';
+import { createUuidCorrelationId, matchesBasicRequestIdentity, normalizeIdentityValue } from './socket-correlation';
 import { SocketService } from './socket.service';
 
 function buildDefaultMissionListRequestIdentity(request: MissionListRequest): MissionListRequestIdentity {
@@ -29,7 +30,7 @@ function isMissionListResponseForRequest(
   response: MissionListResponse,
   expectedCorrelationId: string,
   expectedRequestIdentity: MissionListRequestIdentity,
-  _expectedRequest: MissionListRequest,
+  expectedRequest: MissionListRequest,
 ): boolean {
   const responseCorrelationId = response.correlationId?.trim() ?? '';
   if (!responseCorrelationId || responseCorrelationId !== expectedCorrelationId) {
@@ -40,7 +41,9 @@ function isMissionListResponseForRequest(
     return false;
   }
 
-  return matchesRequestIdentity(response.requestIdentity, expectedRequestIdentity);
+  return matchesRequestIdentity(response.requestIdentity, expectedRequestIdentity) &&
+    (!response.success || (response.playerName === expectedRequest.playerName &&
+      response.characterId === expectedRequest.characterId));
 }
 
 @Injectable({ providedIn: 'root' })
@@ -54,7 +57,7 @@ export class MissionBoardService {
    * Requests visible missions for the current player and returns an unsubscribe function.
    */
   listMissions(request: MissionListRequest, onResponse: (response: MissionListResponse) => void): () => void {
-    const expectedCorrelationId = request.correlationId?.trim() || createCorrelationId('mission-list');
+    const expectedCorrelationId = createUuidCorrelationId(request.correlationId);
     const expectedRequestIdentity = request.requestIdentity ?? buildDefaultMissionListRequestIdentity(request);
     const requestWithCorrelation: MissionListRequest = {
       ...request,
@@ -63,7 +66,25 @@ export class MissionBoardService {
       requestIdentity: expectedRequestIdentity,
     };
 
+    const cancel = () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+    const timer = setTimeout(() => {
+      cancel();
+      appLogger.warn('[mission-list] Request timed out.');
+      onResponse({
+        success: false,
+        message: locale.game.missionBoard.errors.timeout,
+        playerName: request.playerName,
+        characterId: request.characterId,
+        correlationId: expectedCorrelationId,
+        requestIdentity: expectedRequestIdentity,
+        missions: [],
+      });
+    }, 5000);
     const unsubscribe = this.socketService.on(MISSION_LIST_RESPONSE_EVENT, (response: MissionListResponse) => {
+      if (response?.correlationId !== expectedCorrelationId) return;
       if (
         !isMissionListResponseForRequest(
           response,
@@ -78,10 +99,24 @@ export class MissionBoardService {
         return;
       }
 
+      cancel();
+      const progress = response.firstCall;
+      if (progress !== undefined && (
+        typeof progress?.assigneeCharacterId !== 'string' || !progress.assigneeCharacterId.trim() ||
+        typeof progress.encounterId !== 'string' || !progress.encounterId.trim() ||
+        !['scan', 'add', 'call', 'completed'].includes(progress.objective)
+      )) {
+        appLogger.error('[mission-list] Invalid first call progress.');
+        onResponse({
+          ...response, success: false, missions: [], firstCall: undefined,
+          message: locale.game.missionBoard.errors.invalidProgress,
+        });
+        return;
+      }
       onResponse(response);
     });
 
     this.socketService.emit(MISSION_LIST_REQUEST_EVENT, requestWithCorrelation);
-    return unsubscribe;
+    return cancel;
   }
 }

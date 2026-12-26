@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { characterListResponse as buildCharacterListResponse } from '../fixtures/character-list-scenario';
 import { firstTargetCelestialBodies } from '../fixtures/first-target-full-mission-flow-scenario';
 import { gameJoinResponse } from '../fixtures/shared-session-bootstrap';
+import { starterScanner } from '../fixtures/mission-session-helpers';
 import { SocketIOMock } from '../fixtures/socket-mock';
 import { CharacterListPage } from '../page-objects/character-list.page';
 import { CharacterSetupPage } from '../page-objects/character-setup.page';
@@ -13,6 +14,7 @@ const CHARACTER_NAME = 'Nova Prime';
 const CHARACTER_ID = 'char-coldboot-01';
 
 const shipInventory = [
+  starterScanner(CHARACTER_ID, 'ship-1', PLAYER_NAME),
   {
     id: 'item-drone-1',
     itemType: 'expendable-dart-drone',

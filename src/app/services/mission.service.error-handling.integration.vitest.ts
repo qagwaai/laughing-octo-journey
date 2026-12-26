@@ -3,6 +3,7 @@ import { MISSION_ADD_REQUEST_EVENT, MISSION_ADD_RESPONSE_EVENT } from '../model/
 import { MISSION_LIST_RESPONSE_EVENT } from '../model/mission-list';
 import { MISSION_UPSERT_REQUEST_EVENT, MISSION_UPSERT_RESPONSE_EVENT } from '../model/mission-upsert.model';
 import { MissionService } from './mission.service';
+import { FirstCallProgressService } from './first-call-progress.service';
 import { SocketLifecycleService } from './socket-lifecycle.service';
 
 type Listener = (payload: any) => void;
@@ -66,7 +67,9 @@ describe('MissionService — error handling & timeout paths', () => {
   beforeEach(() => {
     socketService = new MockSocketService();
     socketLifecycleService = createMockSocketLifecycleService(socketService);
-    service = new MissionService(socketService as never, socketLifecycleService as unknown as SocketLifecycleService);
+    service = new MissionService(
+      socketService as never, socketLifecycleService as unknown as SocketLifecycleService, new FirstCallProgressService(),
+    );
   });
 
   function metadataFor(eventName: string): { correlationId: string; requestIdentity: unknown } {

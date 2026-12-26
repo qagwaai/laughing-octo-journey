@@ -1,3 +1,5 @@
+import type { ShipItem } from './ship-item';
+
 export type ScannerDetailBand =
   | 'basic'
   | 'basic+'
@@ -74,6 +76,18 @@ export function clampSensorArrayTier(tier: number): number {
   }
 
   return Math.max(SENSOR_ARRAY_MIN_TIER, Math.min(SENSOR_ARRAY_MAX_TIER, Math.trunc(tier)));
+}
+
+export function resolveShipScanner(
+  inventory: readonly Pick<ShipItem, 'itemType' | 'tier' | 'state' | 'damageStatus' | 'destroyedAt'>[] = [],
+): ItemTierCapabilities | null {
+  let tier = 0;
+  for (const item of inventory) {
+    if (item.itemType === 'sensor-array' && item.state === 'contained' && item.damageStatus === 'intact' && !item.destroyedAt) {
+      tier = Math.max(tier, clampSensorArrayTier(item.tier ?? SENSOR_ARRAY_MIN_TIER));
+    }
+  }
+  return tier ? resolveSensorArrayCapabilities(tier) : null;
 }
 
 export function resolveSensorArrayCapabilities(tier: number): ItemTierCapabilities {

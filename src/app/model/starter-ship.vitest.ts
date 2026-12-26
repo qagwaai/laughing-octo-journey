@@ -12,6 +12,7 @@ describe('starter-ship model', () => {
     expect(starter.inventory?.map((item) => item.itemType)).toEqual([
       'expendable-dart-drone',
       'sensor-array',
+      'transponder',
       'ship-tractor-beam',
     ]);
     expect(starter.spatial).toBeDefined();

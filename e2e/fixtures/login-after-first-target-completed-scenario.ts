@@ -32,7 +32,7 @@ const COMPLETED_FIRST_TARGET_SHIP = {
       displayName: 'Sensor Array',
       tier: 1,
       launchable: false,
-      state: 'installed',
+      state: 'contained',
       damageStatus: 'intact',
       container: { containerType: 'ship', containerId: COMPLETED_FIRST_TARGET_SHIP_ID },
       owningPlayerId: 'e2e-player',
