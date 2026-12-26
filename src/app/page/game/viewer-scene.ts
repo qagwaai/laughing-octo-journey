@@ -47,6 +47,7 @@ import {
 import type { ViewerSystemSceneInputs } from '../../scene/viewer/viewer-system-scene';
 import { ViewerSystemScene } from '../../scene/viewer/viewer-system-scene';
 import { appLogger } from '../../services/logger';
+import { EncounterService } from '../../services/encounter.service';
 import { MarketService } from '../../services/market.service';
 import { SessionService } from '../../services/session.service';
 import { ShipService } from '../../services/ship.service';
@@ -538,17 +539,20 @@ export default class ViewerScenePage implements OnDestroy {
     return this.bodies().map((body) => toForceHeroViewerBody(body));
   });
 
+  protected readonly discovery = inject(EncounterService);
   protected readonly effectiveSceneShips = computed<ShipSummary[]>(() => {
+    const encounters = this.discovery.shipsIn(this.solarSystemId());
+    const ships = encounters.length ? [...this.ships(), ...encounters] : this.ships();
     if (!(this.viewerQaEnabled() && this.forceHeroMode())) {
-      return this.ships();
+      return ships;
     }
 
-    return this.ships().map((ship) => toForceHeroShip(ship));
+    return ships.map((ship) => toForceHeroShip(ship));
   });
 
   protected readonly itemGroups = computed(() => {
     const groups = new Set(['asteroids', ...this.bodies().map(viewerBodyGroup)]);
-    if (this.ships().length) groups.add('ships');
+    if (this.effectiveSceneShips().length) groups.add('ships');
     return [...groups].sort();
   });
   protected readonly visibleSceneBodies = computed(() =>

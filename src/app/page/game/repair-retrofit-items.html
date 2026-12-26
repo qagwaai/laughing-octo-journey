@@ -11,7 +11,15 @@
     <section class="ops-card">
       @if (persistError()) {
       <p class="status-line status-line--error" role="alert">{{ persistError() }}</p>
-      } @if (persistSuccess()) {
+      } @if (missionRepairRequired()) {
+      <p class="status-line status-line--error" role="alert" data-testid="mission-repair-required">
+        {{ t.game.repairRetrofit.missionRepairRequired }}
+      </p>
+      @if (canRetryMissionCompletion()) {
+      <button type="button" class="repair-action" (click)="retryMissionCompletion()">
+        {{ t.game.repairRetrofit.retryMissionCompletionLabel }}
+      </button>
+      } } @else if (persistSuccess()) {
       <p class="status-line status-line--success">{{ persistSuccess() }}</p>
       } @if (!hasHullPatchKit()) {
       <div class="fabrication-cta">

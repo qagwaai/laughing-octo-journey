@@ -1,5 +1,4 @@
 import { Injectable, inject } from '@angular/core';
-import { ASTEROID_MATERIALS } from '../../model/catalog/asteroid-materials';
 import { DEFAULT_SOLAR_SYSTEM_ID, type CelestialBodyUpsertRequest } from '../../model/celestial-body-upsert';
 import { FIRST_TARGET_MISSION_ID } from '../../model/mission.locale';
 import type { AsteroidScanSample } from '../../model/ship-exterior-asteroid-sample';
@@ -89,112 +88,6 @@ export class AsteroidPersistenceService {
 
       this.socketService.upsertCelestialBody(request);
     }
-  }
-
-  persistScanComplete(
-    sample: ShipSceneAsteroidSample,
-    actor: { playerName?: string; characterId?: string; sessionKey?: string } = {},
-  ): void {
-    const sessionKey = (actor.sessionKey ?? this.sessionService.getSessionKey()?.trim() ?? '').trim();
-    const playerName = (actor.playerName ?? this.sessionService.getPlayerName()?.trim() ?? '').trim();
-    const characterId = (actor.characterId ?? this.sessionService.activeCharacter()?.id?.trim() ?? '').trim();
-
-    if (!sessionKey || !playerName || !characterId || characterId === 'unknown-character') {
-      return;
-    }
-
-    const kinematics = sample.revealedKinematics;
-    const location = sample.solarSystemLocation;
-    const nowIso = new Date().toISOString();
-    const celestialBodyId = sample.serverCelestialBodyId?.trim() || this.buildCelestialBodyId(characterId, sample.id);
-
-    const rawMaterial = sample.revealedMaterial;
-    const composition = rawMaterial
-      ? (ASTEROID_MATERIALS.find((material) => material.material === rawMaterial.material) ?? {
-          material: rawMaterial.material,
-          rarity: (rawMaterial.rarity as 'Common' | 'Uncommon' | 'Rare' | 'Exotic') ?? 'Common',
-          textureColor: '#8f99a7',
-        })
-      : undefined;
-
-    if (sample.serverCelestialBody) {
-      const body = sample.serverCelestialBody;
-      this.socketService.upsertCelestialBody({
-        sessionKey,
-        playerName,
-        createdByCharacterId: characterId,
-        requestIdentity: {
-          operation: 'scan-complete',
-          entityType: 'celestial-body',
-          containerId: sample.id,
-          characterId,
-        },
-        celestialBody: {
-          ...body,
-          missionId: body.missionId ?? undefined,
-          updatedAt: nowIso,
-          composition,
-          observability: { ...body.observability, scanState: 'scanned' },
-          state: composition ? 'active' : 'unscanned',
-        },
-      });
-      return;
-    }
-
-    const request: CelestialBodyUpsertRequest = {
-      sessionKey,
-      playerName,
-      createdByCharacterId: characterId,
-      requestIdentity: {
-        operation: 'scan-complete',
-        entityType: 'celestial-body',
-        containerId: sample.id,
-        characterId,
-      },
-      celestialBody: {
-        id: celestialBodyId,
-        catalogId: `sol-${characterId}-${FIRST_TARGET_MISSION_ID}-${sample.id}`,
-        sourceScanId: sample.id,
-        createdByCharacterId: characterId,
-        bodyType: 'asteroid',
-        surfaceArchetype: 'asteroid',
-        displayName: `Asteroid ${sample.id}`,
-        missionId: FIRST_TARGET_MISSION_ID,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-        spatial: location
-          ? {
-              solarSystemId: DEFAULT_SOLAR_SYSTEM_ID,
-              frame: 'barycentric',
-              positionKm: location.positionKm,
-              epochMs: Date.now(),
-            }
-          : {
-              solarSystemId: DEFAULT_SOLAR_SYSTEM_ID,
-              frame: 'barycentric',
-              positionKm: { x: 0, y: 0, z: 0 },
-              epochMs: Date.now(),
-            },
-        ...(kinematics && {
-          motion: {
-            velocityKmPerSec: kinematics.velocityKmPerSec,
-            angularVelocityRadPerSec: kinematics.angularVelocityRadPerSec,
-          },
-          physical: {
-            estimatedMassKg: kinematics.estimatedMassKg,
-            estimatedDiameterM: kinematics.estimatedDiameterM,
-          },
-        }),
-        composition,
-        observability: {
-          visibility: 'visible',
-          scanState: 'scanned',
-        },
-        state: composition ? 'active' : 'unscanned',
-      },
-    };
-
-    this.socketService.upsertCelestialBody(request);
   }
 
   ensureLaunchTargetCelestialBodyId(params: {

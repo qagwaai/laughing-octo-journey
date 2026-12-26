@@ -1,6 +1,9 @@
 <div class="viewer-scene-host">
   <div class="viewer-scene-layout" [class.viewer-scene-layout--inspecting]="!!inspectedBody()">
     <div class="viewer-scene-viewport" (wheel)="onWheel($event)">
+      @if (discovery.listError(); as error) {
+      <p class="viewer-scene-status" role="alert">{{ error }} <button type="button" (click)="discovery.refresh()">{{ t.shipExterior.encounter.retry }}</button></p>
+      }
       @if (isLoading()) {
       <p class="viewer-scene-status" data-testid="viewer-scene-loading">{{ t.game.viewer.sceneLoadingStatus }}</p>
       } @else if (sceneError()) {

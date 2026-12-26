@@ -1,9 +1,10 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import {
   evaluateMissionGateOnManufacture,
   evaluateMissionGateOnRepair,
   evaluateMissionGateOnScan,
   parseMissionGateState,
+  reopenMissionGateRepairStep,
   resolveShipExteriorMission,
   type MissionScanSample,
   type ShipExteriorMissionDefinition,
@@ -32,12 +33,18 @@ export type MissionProgressPublisher = (gateState: ShipExteriorMissionGateState)
  */
 export class MissionProgressFacade {
   private readonly publishers = new Map<string, MissionProgressPublisher>();
+  private readonly repairRequiredKeys = signal<ReadonlySet<string>>(new Set());
 
   constructor(
     private readonly missionStateService: ShipExteriorMissionStateService,
     private readonly missionProgressSyncService: MissionProgressSyncService,
     private readonly sessionService: SessionService,
   ) {}
+
+  /** True after Forge rejected completion with repair-required and before a later sync succeeds. */
+  isRepairRequired(missionId: string, characterId: string): boolean {
+    return this.repairRequiredKeys().has(this.repairKey(missionId, characterId));
+  }
 
   advanceManufacture(
     context: MissionProgressTransitionContext,
@@ -167,17 +174,56 @@ export class MissionProgressFacade {
     return [context.missionId, context.playerName, context.characterId, context.shipId].join('::');
   }
 
+  private repairKey(missionId: string, characterId: string): string {
+    return `${missionId.trim()}::${characterId.trim()}`;
+  }
+
+  private setRepairRequired(context: ShipExteriorMissionStateContext, required: boolean): void {
+    const key = this.repairKey(context.missionId, context.characterId);
+    if (this.repairRequiredKeys().has(key) === required) {
+      return;
+    }
+
+    const next = new Set(this.repairRequiredKeys());
+    if (required) {
+      next.add(key);
+    } else {
+      next.delete(key);
+    }
+    this.repairRequiredKeys.set(next);
+  }
+
+  /**
+   * Forge rejected completion without a persisted repair: nothing was written, so the local repair
+   * step returns to active and completes again only after another saved repair or an explicit retry.
+   */
+  private reopenRepairStep(context: MissionProgressTransitionContext, rejectedState: ShipExteriorMissionGateState): void {
+    const mission = resolveShipExteriorMission(context.missionId);
+    const current = this.missionStateService.loadState(context) ?? rejectedState;
+    const reopened = reopenMissionGateRepairStep(mission, current, 'ship');
+    if (reopened !== current) {
+      this.missionStateService.saveState(context, reopened);
+      this.publishers.get(this.contextKey(context))?.(reopened);
+    }
+    this.setRepairRequired(context, true);
+  }
+
   private async sync(
     context: MissionProgressTransitionContext,
     gateState: ShipExteriorMissionGateState,
   ): Promise<void> {
     try {
-      await this.missionProgressSyncService.syncGateState({
+      const result = await this.missionProgressSyncService.syncGateState({
         playerName: context.playerName,
         characterId: context.characterId,
         sessionKey: context.sessionKey || this.sessionService.getSessionKey() || '',
         gateState,
       });
+      if (result === 'repair-required') {
+        this.reopenRepairStep(context, gateState);
+      } else if (result === 'updated') {
+        this.setRepairRequired(context, false);
+      }
     } catch (error) {
       appLogger.warn(
         `[mission-progress-facade] Mission status synchronization failed. missionId=${context.missionId} characterId=${context.characterId} error=${String(error)}`,

@@ -25,6 +25,7 @@ import {
   LaunchItemRequest,
   LaunchItemResponse,
 } from '../model/launch-item';
+import { WELCOME_EVENT, type DialogueMode, type WelcomeEvent } from '../model/session';
 import {
   SHIP_UPSERT_REQUEST_EVENT,
   SHIP_UPSERT_RESPONSE_EVENT,
@@ -73,6 +74,8 @@ export class SocketService {
   // Signal to track connection state
   protected isConnected = signal(false);
   protected connectionError = signal<string | null>(null);
+  private readonly currentDialogueMode = signal<DialogueMode | null>(null);
+  readonly dialogueMode = this.currentDialogueMode.asReadonly();
 
   constructor() {
     this.connect(this.serverUrl);
@@ -121,6 +124,7 @@ export class SocketService {
    */
   disconnect(): void {
     this.requestLifecycle.cancelPendingOperations('disconnect');
+    this.currentDialogueMode.set(null);
 
     if (this.socket) {
       this.socket.disconnect();
@@ -558,25 +562,39 @@ export class SocketService {
    * Setup connection event listeners
    */
   private setupConnectionListeners(): void {
-    if (!this.socket) return;
+    const socket = this.socket;
+    if (!socket) return;
 
-    this.socket.on('connect', () => {
+    socket.on(WELCOME_EVENT, (welcome: WelcomeEvent) => {
+      if (socket !== this.socket) return;
+      const mode = welcome?.dialogueMode;
+      if (mode !== 'authored-only' && mode !== 'ai-assisted') {
+        this.currentDialogueMode.set(null);
+        appLogger.warn('[socket-service] Missing or invalid dialogue mode in welcome');
+        return;
+      }
+      this.currentDialogueMode.set(mode);
+    });
+
+    socket.on('connect', () => {
       this.isConnected.set(true);
       this.connectionError.set(null);
     });
 
-    this.socket.on('disconnect', (reason: string) => {
+    socket.on('disconnect', (reason: string) => {
+      if (socket !== this.socket) return;
       this.isConnected.set(false);
+      this.currentDialogueMode.set(null);
       appLogger.log('Socket disconnected:', reason);
     });
 
-    this.socket.on('connect_error', (error: any) => {
+    socket.on('connect_error', (error: any) => {
       const errorMessage = error instanceof Error ? error.message : 'Connection error';
       this.connectionError.set(errorMessage);
       appLogger.error('Socket connection error:', errorMessage);
     });
 
-    this.socket.on('error', (error: any) => {
+    socket.on('error', (error: any) => {
       const errorMessage = error instanceof Error ? error.message : 'Socket error';
       appLogger.error('Socket error:', errorMessage);
     });

@@ -13,6 +13,12 @@ function pinnedSplash(path: string, bodyId = SPLASH_PLANET_BODY_ID): string {
   return `${path}?${SPLASH_PLANET_QUERY_PARAM}=${encodeURIComponent(bodyId)}`;
 }
 
+function expectNoExternalHostRequests(requests: readonly string[]): void {
+  expect(
+    requests.filter((requestUrl) => !/^(localhost|127\.0\.0\.1)$/.test(new URL(requestUrl).hostname)),
+  ).toEqual([]);
+}
+
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.beforeEach(async ({ page }) => {
@@ -51,8 +57,7 @@ for (const bodyId of [SPLASH_PLANET_BODY_ID, 'nova-splash-giant-05', 'nova-splas
     expect(assets.filter((url) => /asteroid-mining-rig\.(standard|low)\.glb/.test(url))).toHaveLength(1);
     expect(assets.some((url) => /Asteroid_Mining_Rig_/.test(url))).toBe(false);
     // The planet surface is generated at runtime, so the splash must reach no third-party host.
-    const origin = new URL(page.url()).origin;
-    expect(requests.filter((url) => !url.startsWith(origin))).toEqual([]);
+    expectNoExternalHostRequests(requests);
     expect(errors).toEqual([]);
     await page.getByRole('button', { name: 'Use still image' }).click();
     await expect(page.locator('app-splash-overlay section')).toHaveAttribute('data-state', 'static');
@@ -1316,8 +1321,7 @@ test('swaps the splash body in place from the overlay picker without reloading t
 
   await expect(overlay).toHaveAttribute('data-state', 'ready');
   expect(glbRequests).toHaveLength(1);
-  const origin = new URL(page.url()).origin;
-  expect(requests.filter((url) => !url.startsWith(origin))).toEqual([]);
+  expectNoExternalHostRequests(requests);
   expect(
     consoleErrors.filter((text) => /Shader Error|not compiled|WebGLProgram|INVALID_OPERATION/i.test(text)),
   ).toEqual([]);

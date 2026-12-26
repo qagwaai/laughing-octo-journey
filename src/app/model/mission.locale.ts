@@ -34,6 +34,16 @@ export const MISSION_LIBRARY: Record<string, MissionLocaleBundle> = {
           'The Manual Retrieval: Without a Tug Ship, you must manually pilot your Scavenger Pod to "catch" the floating debris in your gravity scoop.',
         ],
       },
+      'jax-first-call': {
+        title: 'First Call: Jax',
+        briefing: ['Contact the nearby mining ship for advice on further repairs.'],
+        gameplayLoopTitle: 'Mission Objectives',
+        gameplayLoopSteps: [
+          'Scan the mining ship.',
+          'Add the captain to Contacts.',
+          'Place a video call to Jax in Message Center.',
+        ],
+      },
       'm-01': {
         title: 'The Local Hub',
         briefing: [
@@ -50,7 +60,7 @@ export const MISSION_LIBRARY: Record<string, MissionLocaleBundle> = {
       'm-02': {
         title: 'Basic Economics',
         briefing: [
-          'A grizzled miner docked at the outpost — who goes by Jax — hands you a battered data chip.',
+          'At the outpost, you recognize Jax from the video call. He hands you a battered data chip.',
           'On it: the blueprint for a Basic Mining Laser (Tier 1). Harvest Carbon and Copper from the Rocky Planetoid fragments in the nearby belt to craft it.',
         ],
         gameplayLoopTitle: 'Mission Objectives',
@@ -180,6 +190,16 @@ export const MISSION_LIBRARY: Record<string, MissionLocaleBundle> = {
           "Lancio: premi l'accensione. La Dart Expendable, come quella vista nell'hangar, schizza fuori dal tubo di lancio.",
           "L'impatto: la Dart non estrae, colpisce. Si schianta contro l'asteroide, frantumandolo in tre blocchi gestibili.",
           'Recupero manuale: senza una Tug Ship, devi pilotare manualmente lo Scavenger Pod per "catturare" i detriti fluttuanti nel tuo raccoglitore gravitazionale.',
+        ],
+      },
+      'jax-first-call': {
+        title: 'Prima chiamata: Jax',
+        briefing: ['Contatta la nave mineraria vicina per chiedere consigli sulle riparazioni.'],
+        gameplayLoopTitle: 'Obiettivi missione',
+        gameplayLoopSteps: [
+          'Scansiona la nave mineraria.',
+          'Aggiungi il capitano ai contatti.',
+          'Avvia una videochiamata con Jax dal Centro messaggi.',
         ],
       },
       'sq-system-survey-01': {
