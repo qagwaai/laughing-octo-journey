@@ -86,7 +86,7 @@
     "angular-three": "^5.1.0",
     "angular-three-cannon": "^5.1.0",
     "angular-three-postprocessing": "^5.1.0",
-    "angular-three-soba": "^5.1.0",
+    "angular-three-soba": "^5.1.1",
     "angular-three-tweakpane": "^5.1.0",
     "camera-controls": "^2.10.1",
     "cannon-es": "^0.20.0",
