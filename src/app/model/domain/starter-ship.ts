@@ -26,6 +26,12 @@ const STARTER_INVENTORY_TEMPLATE: ReadonlyArray<{
     tier: 1,
   },
   {
+    itemType: 'transponder',
+    displayName: 'Transponder',
+    launchable: false,
+    tier: 1,
+  },
+  {
     itemType: 'ship-tractor-beam',
     displayName: 'Tractor Beam',
     launchable: false,

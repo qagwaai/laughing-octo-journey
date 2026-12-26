@@ -76,7 +76,7 @@ describe('MissionBoardService', () => {
       event: MISSION_LIST_REQUEST_EVENT,
       data: expect.objectContaining({
         ...request,
-        correlationId: expect.any(String),
+        correlationId: expect.stringMatching(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i),
         correlationSource: 'mission-board-service.listMissions',
         requestIdentity: {
           operation: 'mission-list',
@@ -115,7 +115,34 @@ describe('MissionBoardService', () => {
     socketService.trigger(MISSION_LIST_RESPONSE_EVENT, response);
 
     expect(received).toEqual(response);
-    expect(socketService.listenerCount(MISSION_LIST_RESPONSE_EVENT)).toBe(1);
+    expect(socketService.listenerCount(MISSION_LIST_RESPONSE_EVENT)).toBe(0);
+  });
+
+  it('fails a malformed objective without releasing the next mission', () => {
+    const callback = vi.fn();
+    service.listMissions({ playerName: 'Pilot', characterId: 'c1', sessionKey: 's' }, callback);
+    const request = socketService.emittedEvents[0].data as MissionListRequest;
+    socketService.trigger(MISSION_LIST_RESPONSE_EVENT, {
+      ...request, success: true, message: '', missions: [],
+      firstCall: { assigneeCharacterId: 'c1', encounterId: '', objective: 'completed' },
+    });
+    expect(callback).toHaveBeenCalledWith(expect.objectContaining({ success: false, firstCall: undefined }));
+  });
+
+  it('times out after a wrong-speaker response instead of waiting indefinitely', () => {
+    vi.useFakeTimers();
+    try {
+      const callback = vi.fn();
+      service.listMissions({ playerName: 'Pilot', characterId: 'c1', sessionKey: 's' }, callback);
+      const request = socketService.emittedEvents[0].data as MissionListRequest;
+      socketService.trigger(MISSION_LIST_RESPONSE_EVENT, { ...request, success: true, characterId: 'c2', missions: [] });
+      expect(callback).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(5000);
+      expect(callback).toHaveBeenCalledWith(expect.objectContaining({ success: false, characterId: 'c1' }));
+      expect(socketService.listenerCount(MISSION_LIST_RESPONSE_EVENT)).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('returns an unsubscribe that removes the mission-list listener', () => {

@@ -7,6 +7,7 @@ import { locale } from '../../i18n/locale';
 import type { PlayerCharacterSummary } from '../../model/character-list';
 import type { SolarSystemSummary } from '../../model/solar-system-list';
 import { MarketService } from '../../services/market.service';
+import { EncounterService } from '../../services/encounter.service';
 import { SessionService } from '../../services/session.service';
 import { ShipExteriorNavigationService } from '../../services/ship-exterior-navigation.service';
 import { ShipService } from '../../services/ship.service';
@@ -109,7 +110,24 @@ export default class SolarSystemDetailsPage {
   private bodyRows = signal<DetailsRow[]>([]);
   private shipRows = signal<DetailsRow[]>([]);
 
-  protected readonly rows = computed<DetailsRow[]>(() => [...this.bodyRows(), ...this.shipRows()]);
+  protected readonly discovery = inject(EncounterService);
+  protected readonly rows = computed<DetailsRow[]>(() => [
+    ...this.bodyRows(),
+    ...this.shipRows(),
+    ...this.discovery.shipsIn(this.activeSystemId()).map((ship) => ({
+      id: ship.id,
+      displayName: ship.name,
+      bodyType: 'ship',
+      viewerGroup: 'ships',
+      diameterM: null,
+      semiMajorAxisKm: null,
+      isShip: true,
+      isActiveShip: false,
+      shipModel: ship.model,
+      shipTier: ship.tier,
+      shipStatus: null,
+    })),
+  ]);
 
   protected isLoading = signal(false);
   protected loadError = signal<string | null>(null);

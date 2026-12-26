@@ -70,6 +70,14 @@ const primaryRoutes: Routes = [
   },
 ];
 
+const messageCenterRoutes: Routes = ['overview', 'inbox', 'sent', 'calls', 'relays'].map((section) => ({
+  path: section === 'overview' ? 'message-center' : `message-center/${section}`,
+  outlet: 'left',
+  loadComponent: () => import('./page/game/message-center'),
+  canActivate: [authGuard],
+  data: { messageCenterSection: section },
+}));
+
 const leftOutletRoutes: Routes = [
   // Auxiliary outlet routes (left panel)
   {
@@ -133,6 +141,13 @@ const leftOutletRoutes: Routes = [
     loadComponent: () => import('./page/game/character-profile'),
     canActivate: [authGuard],
   },
+  {
+    path: 'contacts',
+    outlet: 'left',
+    loadComponent: () => import('./page/game/contacts'),
+    canActivate: [authGuard],
+  },
+  ...messageCenterRoutes,
   {
     path: 'mission-board',
     outlet: 'left',

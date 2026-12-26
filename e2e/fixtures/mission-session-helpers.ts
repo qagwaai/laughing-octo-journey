@@ -19,6 +19,16 @@ type ShipListOptions = {
   message?: string;
 };
 
+export function starterScanner(characterId: string, shipId = 'ship-1', playerName = TEST_PLAYER) {
+  return {
+    id: 'sensor-1', itemType: 'sensor-array', displayName: 'Sensor Array', tier: 1,
+    launchable: false, state: 'contained', damageStatus: 'intact',
+    container: { containerType: 'ship', containerId: shipId },
+    owningPlayerId: playerName, owningCharacterId: characterId,
+    createdAt: '2026-05-01T00:00:00.000Z', updatedAt: '2026-05-01T00:00:00.000Z',
+  };
+}
+
 export function registerMissionCharacterList(mock: SocketIOMock, characters: object[], playerName = TEST_PLAYER): void {
   mock.on('character-list-request', () => ({
     event: 'character-list-response',

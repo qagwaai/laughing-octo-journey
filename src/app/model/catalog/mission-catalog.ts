@@ -29,6 +29,7 @@ export interface MissionDefinition {
 
 export const MISSION_IDS = {
   firstTarget: 'first-target',
+  jaxFirstCall: 'jax-first-call',
   m01: 'm-01',
   m02: 'm-02',
   m03: 'm-03',
@@ -63,6 +64,20 @@ export const MISSION_CATALOG: readonly MissionDefinition[] = [
       'Repair the Scavenger Pod using the Hull Patch Kit.',
     ],
     prerequisites: [],
+    rewards: { unlocks: [MISSION_IDS.jaxFirstCall] },
+  },
+  {
+    id: MISSION_IDS.jaxFirstCall,
+    type: 'main',
+    act: 'tutorial',
+    title: 'First Call: Jax',
+    briefing: 'Contact the nearby mining ship for advice on further repairs.',
+    objectives: [
+      'Scan the mining ship.',
+      'Add the captain to Contacts.',
+      'Place a video call to Jax in Message Center.',
+    ],
+    prerequisites: [MISSION_IDS.firstTarget],
     rewards: { unlocks: [MISSION_IDS.m01] },
   },
   {
@@ -77,7 +92,7 @@ export const MISSION_CATALOG: readonly MissionDefinition[] = [
       'Access the Market interface.',
       'Sell excess Iron to earn at least 500 Credits.',
     ],
-    prerequisites: [MISSION_IDS.firstTarget],
+    prerequisites: [MISSION_IDS.firstTarget, MISSION_IDS.jaxFirstCall],
     rewards: { credits: 500, unlocks: [MISSION_IDS.m02] },
   },
   {
@@ -86,7 +101,7 @@ export const MISSION_CATALOG: readonly MissionDefinition[] = [
     act: 'act-1',
     title: 'Basic Economics',
     briefing:
-      'A friendly miner named Jax hands you a Basic Mining Laser (Tier 1) blueprint. Harvest Carbon and Copper from nearby Rocky Planetoid fragments to craft it.',
+      'At the outpost, Jax hands you a Basic Mining Laser (Tier 1) blueprint. Harvest Carbon and Copper from nearby Rocky Planetoid fragments to craft it.',
     objectives: [
       'Receive the Basic Mining Laser blueprint from Jax.',
       'Harvest 50 Carbon from Rocky Planetoid fragments.',

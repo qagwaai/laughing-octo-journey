@@ -1,0 +1,30 @@
+.section-cards a {
+  color: #b4d9ff;
+}
+
+a:focus-visible {
+  outline: 2px solid #7ec1ff;
+  outline-offset: 3px;
+}
+
+.section-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+
+.section-cards li {
+  display: block;
+  padding: 1rem;
+  border: 1px solid rgba(140, 190, 255, 0.25);
+  border-radius: 8px;
+}
+
+.section-cards h3 {
+  margin-top: 0;
+}
+
+.feature-availability {
+  color: #b4cfff;
+  font-weight: 700;
+}

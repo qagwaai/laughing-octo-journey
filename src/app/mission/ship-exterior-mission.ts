@@ -709,6 +709,45 @@ export function hasMissionGatePendingRetry(gateState: ShipExteriorMissionGateSta
   return gateState.steps.some((step) => step.status === 'pending-retry');
 }
 
+/**
+ * Reopens the repair-completed gate step after Forge rejects completion because the repair is not
+ * persisted, so the step can complete again only after a saved repair.
+ */
+export function reopenMissionGateRepairStep(
+  mission: ShipExteriorMissionDefinition,
+  gateState: ShipExteriorMissionGateState,
+  repairKind: string,
+  nowIso: string = new Date().toISOString(),
+): ShipExteriorMissionGateState {
+  const repairStep = mission
+    .getGateStepDefinitions()
+    .find((step) => mission.doesRepairCompleteGateStep?.(step.key, repairKind) === true);
+  if (!repairStep) {
+    return gateState;
+  }
+
+  let changed = false;
+  const nextSteps = gateState.steps.map((step) => {
+    if (step.key !== repairStep.key || (step.status !== 'completed' && step.status !== 'pending-retry')) {
+      return step;
+    }
+
+    changed = true;
+    return { key: step.key, status: 'active' as const };
+  });
+
+  if (!changed) {
+    return gateState;
+  }
+
+  return {
+    ...gateState,
+    steps: nextSteps,
+    activeObjectiveText: repairStep.objectiveText,
+    updatedAt: nowIso,
+  };
+}
+
 export function serializeMissionGateState(gateState: ShipExteriorMissionGateState): string {
   return JSON.stringify(gateState);
 }

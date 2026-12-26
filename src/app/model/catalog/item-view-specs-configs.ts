@@ -347,6 +347,7 @@ const ALL_CONFIGS: ItemViewSpecsConfig[] = [
   buildShipItemConfig('expendable-dart-drone', 'Expendable Dart Drone'),
   buildShipItemConfig('propulsion-manifold', 'Propulsion Manifold'),
   buildShipItemConfig('sensor-array', 'Sensor Array'),
+  buildShipItemConfig('transponder', 'Transponder'),
   buildShipItemConfig('power-distribution-bus', 'Power Distribution Bus'),
   buildShipItemConfig('ship-tractor-beam', 'Tractor Beam'),
   buildShipItemConfig('3d-printer', '3D Printer'),

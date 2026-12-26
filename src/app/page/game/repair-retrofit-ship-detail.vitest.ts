@@ -1,4 +1,4 @@
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
@@ -58,9 +58,11 @@ const mockMissionStateService = {
   saveState: () => undefined,
 };
 
+const missionRepairRequired = signal(false);
 const mockMissionProgressFacade = {
   advanceManufacture: vi.fn(),
   advanceRepair: vi.fn(),
+  isRepairRequired: vi.fn(() => missionRepairRequired()),
 };
 
 function normalizeInventoryItem(item: any): any {
@@ -900,5 +902,53 @@ describe('RepairRetrofitShipDetailPage - overlay close button', () => {
       [{ outlets: { primary: ['ship-exterior-view'], right: null } }],
       expect.objectContaining({ preserveFragment: true, replaceUrl: true }),
     );
+  });
+});
+
+describe('RepairRetrofitShipDetailPage - First Target repair-required', () => {
+  const profile = (overallStatus: 'intact' | 'damaged') =>
+    ({ overallStatus, summary: '', systems: [], origin: 'unknown', updatedAt: '' }) as any;
+  const state = (overallStatus: 'intact' | 'damaged') => ({
+    playerName: 'Pioneer',
+    joinCharacter: { id: 'char-1' },
+    joinShip: { id: 'char-1-ship-1', model: 'Scavenger Pod', inventory: [] },
+    damageProfile: profile(overallStatus),
+    missionId: 'first-target',
+  });
+  const alert = (fixture: { nativeElement: HTMLElement }) =>
+    fixture.nativeElement.querySelector('[data-testid="mission-repair-required"]');
+  const retryButton = (fixture: { nativeElement: HTMLElement }) =>
+    [...fixture.nativeElement.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Retry mission completion'),
+    );
+
+  afterEach(() => {
+    missionRepairRequired.set(false);
+    mockMissionProgressFacade.advanceRepair.mockClear();
+  });
+
+  it('shows repair guidance instead of the repaired success line and retries without another repair', () => {
+    const { component, fixture } = setup(state('intact'));
+    component['persistSuccess'].set('Ship fully repaired. Hull Patch Kit consumed.');
+    component['damageProfile'].set(profile('intact'));
+    missionRepairRequired.set(true);
+    fixture.detectChanges();
+
+    expect(mockMissionProgressFacade.isRepairRequired).toHaveBeenCalledWith('first-target', 'char-1');
+    expect(alert(fixture)?.textContent).toContain('Scavenger Pod repair has not been saved');
+    expect(fixture.nativeElement.textContent).not.toContain('Hull Patch Kit consumed');
+    retryButton(fixture)!.click();
+    expect(mockMissionProgressFacade.advanceRepair).toHaveBeenCalledWith(
+      expect.objectContaining({ missionId: 'first-target', characterId: 'char-1', shipId: 'char-1-ship-1' }),
+      'ship',
+    );
+  });
+
+  it('offers no completion retry while the authoritative ship is still damaged', () => {
+    missionRepairRequired.set(true);
+    const { fixture } = setup(state('damaged'));
+
+    expect(alert(fixture)).toBeTruthy();
+    expect(retryButton(fixture)).toBeUndefined();
   });
 });

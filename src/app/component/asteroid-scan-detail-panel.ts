@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { locale } from '../i18n/locale';
 import type {
   ShipSceneAsteroidSample,
   ShipSceneScannableDebrisSample,
@@ -19,6 +20,10 @@ type ShipExteriorScanDetail =
 })
 export class AsteroidScanDetailPanel {
   sample = input<ShipExteriorScanDetail | null>(null);
+  readonly saving = input(false);
+  readonly saveCaptain = output<string>();
+  readonly dismiss = output<void>();
+  protected readonly t = locale.shipExterior.encounter;
 
   protected asteroidSample = computed(() => {
     const sample = this.sample();
@@ -138,7 +143,7 @@ export class AsteroidScanDetailPanel {
   });
   protected profileLine = computed(() => {
     if (this.shipSample()) {
-      return this.shipSample()?.modelAssetPath ?? null;
+      return this.shipSample()?.encounter?.model ?? null;
     }
     return this.debrisSample()?.itemType ?? null;
   });
