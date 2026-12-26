@@ -120,13 +120,6 @@ export function createColdBootStarterShipDamageProfile(nowIso: string = new Date
         repairPriority: 1,
       },
       {
-        code: 'sensor-array',
-        label: 'Sensor Array',
-        severity: 'major',
-        summary: 'Long-range targeting scatter beyond operational tolerance.',
-        repairPriority: 2,
-      },
-      {
         code: 'power-distribution',
         label: 'Power Distribution Bus',
         severity: 'major',

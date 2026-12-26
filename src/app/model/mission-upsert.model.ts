@@ -34,5 +34,6 @@ export interface MissionUpsertResponse {
   requestIdentity: MissionUpsertRequestIdentity;
   playerName: string;
   characterId: string;
+  reason?: 'first-call-required' | 'server-managed' | 'repair-required';
   mission?: CharacterMissionProgress;
 }

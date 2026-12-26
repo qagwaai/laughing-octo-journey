@@ -71,6 +71,14 @@ export default class RepairRetrofitShipDetailPage {
     return !!profile && profile.overallStatus !== 'intact' && this.hasHullPatchKit();
   });
 
+  protected missionRepairRequired = computed(() =>
+    this.missionProgressFacade.isRepairRequired(this.missionId(), this.joinCharacter()?.id ?? ''),
+  );
+
+  protected canRetryMissionCompletion = computed(
+    () => this.missionRepairRequired() && this.damageProfile()?.overallStatus === 'intact',
+  );
+
   constructor() {
     this.socketLifecycleService.ensureConnected();
   }
@@ -346,6 +354,13 @@ export default class RepairRetrofitShipDetailPage {
       });
       this.damageProfile.set(refreshedProfile ?? params.fallbackProfile);
     });
+  }
+
+  protected retryMissionCompletion(): void {
+    const characterId = this.joinCharacter()?.id?.trim() ?? '';
+    if (this.canRetryMissionCompletion() && characterId) {
+      this.advanceMissionGateOnRepair(characterId);
+    }
   }
 
   private advanceMissionGateOnRepair(characterId: string): void {

@@ -7,6 +7,7 @@ import {
   registerMissionGameJoin,
   registerMissionList,
   registerMissionShipListByOwner,
+  starterScanner,
 } from './mission-session-helpers';
 import { SocketIOMock } from './socket-mock';
 
@@ -46,6 +47,7 @@ export function configureFirstTargetCueMock(mock: SocketIOMock): void {
         tier: 1,
         status: 'Damaged',
         inventory: [
+          starterScanner(FIRST_TARGET_CUE_CHARACTER_ID, 'ship-cue-1'),
           {
             id: 'item-drone-1',
             itemType: 'expendable-dart-drone',

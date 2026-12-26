@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CharacterShipBadge } from '../../component/character-ship-badge';
 import { GuardedLeftMenu } from '../../component/guarded-left-menu';
@@ -13,6 +14,7 @@ import {
 } from '../../mission/ship-exterior-mission';
 import {
   MISSION_CATALOG,
+  MISSION_IDS,
   isMissionCompleted,
   resolveMissionById,
   type MissionDefinition,
@@ -22,10 +24,12 @@ import type { CharacterMissionProgress, MissionStatus } from '../../model/missio
 import { type MissionListRequest, type MissionListResponse } from '../../model/mission-list';
 import { FIRST_TARGET_MISSION_ID } from '../../model/mission.locale';
 import { appLogger } from '../../services/logger';
+import { FirstCallProgressService } from '../../services/first-call-progress.service';
 import { MissionBoardService } from '../../services/mission-board.service';
 import { SessionService } from '../../services/session.service';
 import { ShipExteriorMissionStateService } from '../../services/ship-exterior-mission-state.service';
 import { SocketLifecycleService } from '../../services/socket-lifecycle.service';
+import { SocketService } from '../../services/socket.service';
 import { resolveNavigationState } from '../navigation-state';
 
 type MissionLane = 'available' | 'active' | 'completed';
@@ -71,6 +75,7 @@ export default class MissionBoardPage {
   private sessionService = inject(SessionService);
   private missionStateService = inject(ShipExteriorMissionStateService);
   private unsubscribeMissionListResponse?: () => void;
+  private readonly unsubscribeConnect: () => void;
   private navigationState: MissionBoardNavigationState = resolveNavigationState<MissionBoardNavigationState>(
     this.router,
   );
@@ -79,6 +84,7 @@ export default class MissionBoardPage {
   protected joinCharacter = signal<PlayerCharacterSummary | null>(this.navigationState.joinCharacter ?? null);
   protected showGuardedMenu = computed(() => this.route.outlet !== 'right');
   protected missions = signal<CharacterMissionProgress[]>([]);
+  private readonly firstCall = signal<MissionListResponse['firstCall']>(undefined);
   protected isLoadingMissions = signal(false);
   protected missionListError = signal<string | null>(null);
   protected selectedLaneFilter = signal<MissionLaneFilter>('all');
@@ -135,15 +141,11 @@ export default class MissionBoardPage {
    */
   private readonly assignedMissionIds = computed(() => new Set(this.missions().map((m) => m.missionId)));
 
-  /** IDs of missions with completed/turned-in status — drives which missions are visible. */
-  private readonly completedMissionIds = computed(
-    () =>
-      new Set(
-        this.missions()
-          .filter((m) => isMissionCompleted(m.status))
-          .map((m) => m.missionId),
-      ),
-  );
+  private readonly completedMissionIds = computed(() => {
+    const completed = new Set(this.missions().filter((m) => isMissionCompleted(m.status)).map((m) => m.missionId));
+    if (this.firstCall()?.objective === 'completed') completed.add(MISSION_IDS.jaxFirstCall);
+    return completed;
+  });
 
   /**
    * Catalog missions that are NOT yet assigned to the character but whose
@@ -154,6 +156,7 @@ export default class MissionBoardPage {
     const assigned = this.assignedMissionIds();
     return MISSION_CATALOG.filter(
       (m) =>
+        m.id !== MISSION_IDS.jaxFirstCall &&
         !assigned.has(m.id) &&
         m.prerequisites.length > 0 &&
         m.prerequisites.every((prereqId) => completed.has(prereqId)),
@@ -169,6 +172,7 @@ export default class MissionBoardPage {
     const assigned = this.assignedMissionIds();
     return MISSION_CATALOG.filter(
       (m) =>
+        m.id !== MISSION_IDS.jaxFirstCall &&
         !assigned.has(m.id) &&
         m.prerequisites.length > 0 &&
         !m.prerequisites.every((prereqId) => completed.has(prereqId)),
@@ -313,7 +317,11 @@ export default class MissionBoardPage {
       }
     }
 
-    this.socketLifecycleService.runWhenConnected(() => this.loadMissionsForCharacter());
+    inject(FirstCallProgressService).changes.pipe(takeUntilDestroyed()).subscribe(() => this.loadMissionsForCharacter());
+    this.socketLifecycleService.ensureConnected();
+    const socket = inject(SocketService);
+    this.unsubscribeConnect = socket.on('connect', () => this.loadMissionsForCharacter());
+    if (socket.getIsConnected()) this.loadMissionsForCharacter();
   }
 
   setMissionLaneFilter(filter: MissionLaneFilter): void {
@@ -392,6 +400,7 @@ export default class MissionBoardPage {
       request,
       (response: MissionListResponse) => {
         this.isLoadingMissions.set(false);
+        this.firstCall.set(response.success ? response.firstCall : undefined);
         if (response.success) {
           this.missions.set(response.missions ?? []);
           this.missionListError.set(null);
@@ -404,6 +413,13 @@ export default class MissionBoardPage {
   }
 
   getMissionStageInfo(mission: CharacterMissionProgress): { stage: string; nextStep: string } {
+    if (mission.missionId === MISSION_IDS.jaxFirstCall) {
+      const objective = this.firstCall()?.objective;
+      const text = this.t.game.missionBoard.firstCall;
+      if (!objective) return { stage: this.getMissionStatusLabel(mission.status), nextStep: text.title };
+      const stage = { scan: 1, add: 2, call: 3, completed: 3 }[objective];
+      return { stage: `${stage} / 3`, nextStep: text[objective] };
+    }
     const gateState = this.resolveEffectiveMissionGateState(mission);
     const totalSteps = gateState.steps.length;
     const completedCount = gateState.steps.filter(
@@ -504,6 +520,7 @@ export default class MissionBoardPage {
   }
 
   getMissionTitle(missionId: string): string {
+    if (missionId === MISSION_IDS.jaxFirstCall) return this.t.game.missionBoard.firstCall.title;
     return resolveMissionById(missionId)?.title ?? missionId;
   }
 
@@ -632,6 +649,7 @@ export default class MissionBoardPage {
   }
 
   ngOnDestroy(): void {
+    this.unsubscribeConnect();
     this.unsubscribeMissionListResponse?.();
   }
 }
