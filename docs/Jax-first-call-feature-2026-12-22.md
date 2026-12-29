@@ -7,6 +7,11 @@ first live proof is a new player scanning a mining ship, saving Captain Jax,
 repairing the Scavenger Pod and calling him from Message Center. Jax answers
 with his portrait and a text greeting. The player can reply without AI.
 
+This tracker remains the source of truth for Jax-specific behavior and
+acceptance evidence. Reusable NPC dialogue architecture decisions and daily
+design gates are recorded in the
+[NPC dialogue architecture plan](./npc-dialogue-architecture-2026-12-26.md).
+
 This supersedes the first-character-only, automatic introduction proposed in
 [Contacts M1](./contact-feature-2026-12-21.md#after-m1-jax).
 No backward compatibility or migration is required. Use
@@ -177,11 +182,33 @@ loss of range. Missing position information is not zero distance.
   `qwen_qwen3.5-4b` and `text-embedding-nomic-embed-text-v1.5`.
   `GET /api/v0/models` agreed: `state=loaded` for the 9B model and
   `not-loaded` for the others.
-- **Limited AI scope:** cover only one mission-related topic. Jax helps the
-  character reach a station for further repairs, discussing which station is
-  close enough and whether the character trusts Jax enough to request a tow.
-  Discussing a tow does not perform one. Start with tightly bounded answers;
-  allow more varied responses only after review.
+- **AI-assisted scope approved 2026-12-26:** In addition to repairs and tow,
+  Jax may answer questions about authoritative game rules and help the
+  speaking character with missions when he has been given the relevant
+  context. Jax has just met the character: do not pass hidden active-mission
+  state to him automatically. For this phase, use only mission details the
+  character explicitly shares with Jax in conversation; scripted disclosure
+  is not in scope. Mission help is advice only: generated dialogue cannot
+  advance a mission, grant items, perform a tow or change game state. Do not
+  expose another character's mission or conversation memory.
+- “Latest news” means news from a future shared in-game feed available to
+  characters and NPCs, not real-world news. Do not offer or answer latest-news
+  questions as current until that feed exists and its authoritative entries
+  are available to Jax. News items need no attribution in game.
+- **Proposed 2026-12-29, not implemented:** as part of the cold-boot and
+  first-target missions, Jax gets the character to Mars station so the player
+  learns to navigate and walk through a station. He introduces the vendor
+  there: "Mention my name and they'll give you 10% off." It sounds like a tall
+  tale but is true. The discount applies once and is granted by the game, not
+  by dialogue.
+- **Station knowledge (revised 2026-12-29):** keep the existing closest-station
+  line. It is a server lookup from the speaking ship's position, and station
+  locations are public knowledge. It does not confirm repair services or a
+  feasible route. Broader or stale NPC knowledge remains future work.
+- In `authored-only` mode, keep the existing authored choices as the usable
+  path and do not show a typed-question field. In AI mode, if a question
+  cannot be answered from an authorized source, say so briefly, preserve the
+  typed question, and leave authored choices usable.
 - No model, timeout, disconnect or unusable response must block progression:
   show a short status, preserve the conversation and continue with authored
   choices. Do not count a failed generation as a delivered reply.
