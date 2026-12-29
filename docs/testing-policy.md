@@ -164,8 +164,9 @@ Use Node 24 LTS (`24.22.0` in `.nvmrc`) and npm `11.18.0` as declared in
 `package.json`. CI reads the shared Node pin and installs the declared npm version.
 The E2E job uses this frontend toolchain for both frontend and backend installation
 and execution; the backend runtime is therefore covered by full E2E qualification.
-The current stack uses Angular 22, Angular Three 5, TypeScript 6.0, and Vitest 5
-with its matching coverage provider.
+The current stack uses Angular 22, Angular Three 5, TypeScript 7 for standalone
+typechecks, and Vitest 5 with its matching coverage provider. Angular tooling uses
+the TypeScript 6 compatibility API because its compiler requires TypeScript 6.
 
 ## Dependency update compatibility
 
