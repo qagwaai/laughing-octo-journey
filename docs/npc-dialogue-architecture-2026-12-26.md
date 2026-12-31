@@ -494,7 +494,64 @@ choose a database schema until these concepts and lifecycles are accepted.
 private speaker history and hidden game state cannot leak to another speaker
 or NPC.
 
-**Status:** `pending`
+**Category model (drafted by Orion from the owner's decisions).** "Speaker"
+means the player character. "Open" marks what the owner has not decided.
+
+| Category                                                                                     | Owner                                 | Scope                                                                  | Lifetime                                                                                       | Access                                                                 |
+| -------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| NPC profile: identity, temperament, speech style, grudge setting, origin, time units, accent | Game authors                          | Per NPC                                                                | Versioned; revisions affect new calls                                                          | That NPC's calls                                                       |
+| World facts and mission state                                                                | Game server                           | World                                                                  | Current truth; may change                                                                      | Not dialogue knowledge unless a rule below grants it                   |
+| Hidden game state                                                                            | Game server                           | World                                                                  | Until the game reveals it                                                                      | Never enters context                                                   |
+| Public chart, station services, transponder broadcasts                                       | Game server                           | Public                                                                 | While current                                                                                  | Anyone; transponders only when in range                                |
+| Posted prices                                                                                | Game server                           | Public at a place                                                      | Remembered as last seen, and may have changed                                                  | Those who have been there                                              |
+| News, distress advisories, vendor advertisements, job notices                                | Publisher                             | NPCs it has reached                                                    | Past news and advisories stay, marked past; expired advertisements and job notices are dropped | NPCs reached; news moves through jump gates                            |
+| Private tradable knowledge and beliefs                                                       | Holder                                | Explicit participants; a trade belongs to the character, not the fleet | May be stale until an authorized update                                                        | Holders only                                                           |
+| Observations and scans                                                                       | Observing NPC                         | NPC and observed speaker                                               | Past ones are history; refresh before claiming current                                         | That NPC, about that speaker                                           |
+| Trust (two directions, five bands)                                                           | Game server                           | Per character–NPC                                                      | Changes on tested events                                                                       | Bands to dialogue; numbers for test and debug; simple rating to player |
+| Player claims and self-descriptions                                                          | Speaker                               | Per NPC–speaker unless in the character profile                        | Correction replaces the value                                                                  | That NPC with that speaker                                             |
+| Delivered personal backstory                                                                 | NPC                                   | Per NPC, shared                                                        | Kept; conflicting versions may coexist, one per reply                                          | All that NPC's speakers                                                |
+| NPC questions                                                                                | NPC                                   | Per NPC–speaker                                                        | While relevant to their purpose                                                                | That pair                                                              |
+| Dialogue history                                                                             | Account                               | Per NPC–speaker                                                        | Account lifetime                                                                               | That pair                                                              |
+| Call log                                                                                     | Account                               | Fleet                                                                  | Account lifetime                                                                               | The account; no dialogue text                                          |
+| Time frame                                                                                   | Conversation                          | Per NPC–character topic                                                | Across calls while clear                                                                       | That pair                                                              |
+| Call state and assembled context                                                             | Server                                | Per call                                                               | Ends with the call                                                                             | That call only                                                         |
+| Offence mood                                                                                 | NPC                                   | Per call                                                               | Ends with the call; an apology clears it                                                       | That call only                                                         |
+| NPC current state: location, availability, activity                                          | Game server                           | Per NPC                                                                | Current truth only                                                                             | The NPC; others by observing or being told                             |
+| Tow status                                                                                   | Game server; only the game changes it | Per NPC–character                                                      | The current tow; afterwards only a past event                                                  | That NPC, about that character                                         |
+
+**Keys and versioning.** Records are keyed by IDs, never display names:
+`npcId`, the speaker's character ID, and the pair of both for trust, claims,
+questions, history and time frame. The call log and history lifetime follow the
+account ID. Only NPC profiles are versioned; other records hold a current value
+and the time it was updated.
+
+**Model review:** the owner reviewed and accepted the rows and the keys and
+versioning rules on 2026-12-30, added the tow status row and accepted Gate 2
+the same day.
+
+**Results carried into later gates.** These come from the disposable prototype
+(`qwen_qwen3.5-9b`, small samples). They are evidence, not production design.
+Suggestions are Orion's and are not owner decisions.
+
+| Finding                                                                          | Evidence                                                                                                               | Gate | Suggestion                                                                   |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------- |
+| Selecting context by access rule kept other speakers' and NPCs' private data out | Context checks 31/31 clean; planted leaks were caught                                                                  | 3, 5 | Filter in code before the model, and test it deterministically               |
+| A missing fact gets invented                                                     | Without the travel time, Jax claimed an hour or ten minutes; with it, 6 of 6 asks were right                           | 3    | List the facts each likely question needs                                    |
+| Without tow status, Jax narrated a tow, docking and arrival                      | Claimed too early in 3 of 3 baseline runs, 2 of 3 with prompt fixes, 0 of 3 with tow status                            | 3, 4 | Supply game state for anything Jax might narrate                             |
+| Conversation history can outweigh a changed status                               | Told the Pod was docked, Jax still spoke of towing it in 2 of 3 runs                                                   | 3, 4 | Also add a game-authored event to the history when state changes (not tried) |
+| Generated claims in history carry into later calls                               | An invented tow continued on the second call                                                                           | 3, 4 | Keep unsupported game claims out of durable memory                           |
+| Prompt wording steers but does not guarantee                                     | "Ask what is wrong" made Jax refuse to start the tow in one run; repeated advice remained; payment terms were invented | 4    | Game code controls actions; decide how replies are checked                   |
+| Word rules miss serious faults                                                   | All 22 hand-run replies passed while claiming a tow and docking                                                        | 5    | Add state-aware checks and read transcripts by hand                          |
+| A model grading itself is unreliable                                             | It agreed with 6 of 9 hand grades                                                                                      | 5    | Keep it advisory                                                             |
+| Both conflicting backstories get recited together                                | All six childhood replies did so                                                                                       | 3    | Supply one version per reply                                                 |
+| Very negative trust can put terms on essential help                              | Several tow replies required unstated conditions                                                                       | 4, 5 | Game code offers essential help                                              |
+
+**Open items carried forward:** trust thresholds and event step sizes; how long
+an NPC question stays relevant; observation capabilities and freshness; news
+relay cadence and other update channels; addressing a player of unknown gender;
+whether and how to check replies; travel speeds; whether a tow costs anything.
+
+**Status:** `accepted` (owner approved 2026-12-30)
 
 ### Gate 3 — Per-turn context assembly and scale
 
@@ -635,3 +692,171 @@ At the end of each daily session, add a short entry below:
   preparation notes with its owner, scope and lifetime.
 - Linked-agent replies reviewed / still pending: nothing sent this day; none
   pending.
+
+### Gate 2 — 2026-12-30
+
+- Outcome: in progress; Gate 2 has not been accepted.
+- Decisions accepted:
+  - Essential progression is not hard-gated on trust, though trust may change
+    the route or approach; the objective remains achievable.
+  - Trust is directional per character–NPC pair. Each direction uses a
+    deterministic numeric value from 0–100, starting at 50, with five bands:
+    very negative, negative, neutral, positive and very positive. Dialogue
+    receives bands; exact numbers are for testing/debug and the player sees a
+    simple rating. Band thresholds and event step sizes await gameplay tests.
+  - A corrected player claim replaces its current value; a tested trust event
+    is retained separately, without requiring a statement history.
+  - NPC profile revisions affect new calls; active calls remain consistent and
+    past dialogue/memory is unchanged. Speech-style intent/assignment is
+    shared per NPC and localized with language-specific descriptions,
+    examples and expressions. Italian nonbinary/unspecified references use
+    name-first phrasing and neutral rewrites, with no special orthographic
+    convention.
+  - Self-descriptions told to one NPC remain per NPC–speaker unless entered
+    into a character profile. Jax may use available ship scanning tools and
+    visually available observations; observations are NPC-scoped. Past
+    observations remain historical per-speaker evidence; refresh before
+    claiming a condition is current.
+  - Public news remains historical per NPC after it is no longer current and
+    is identified as past. Public news is expected to propagate through jump
+    gates at regular intervals. Other information is not automatically
+    propagated; it may be communicated directly by a character who has it.
+  - Private tradable knowledge is shared only with explicit participants;
+    subsequent trades add receivers without making it public. World truth can
+    change while a holder retains a stale belief until an authorized update
+    reaches them. Fog-of-war propagation applies only to categories explicitly
+    designed for it.
+  - The shared time baseline is system-wide standard units. A local frame is
+    per NPC–character topic, carries across calls while clear, and can be
+    clarified when useful or unclear. NPC questions remain in per-speaker
+    context across calls while relevant; relevance depends on purpose, not a
+    universal TTL.
+  - Dialogue history remains ordered and per NPC–speaker for the account
+    lifetime. Fleet-wide call metadata has the same account lifetime and is
+    separate from dialogue text.
+  - Delivered non-actionable personal backstory becomes shared per-NPC memory
+    immediately; conflicting versions may coexist. The spoken lines remain in
+    the individual speaker histories. Formal story-arc tall tales were not
+    revisited.
+- Evidence/validation: owner review and decisions during this session, based
+  on this plan and the Jax-First-Call tracker. No production code, contract,
+  database schema or database changes; no tests or new prototype runs.
+- Open questions: trust-band thresholds and event step sizes require gameplay
+  testing; exact post-mission relevance window for NPC questions; update
+  channels and freshness for information outside explicitly propagated news;
+  detailed observation/tool capabilities and freshness; and news relay
+  cadence.
+- Next gate and first action: continue Gate 2 in a new session. Re-read this
+  plan and the Jax tracker, complete the category-by-category owner/scope/
+  lifetime/access matrix, and challenge it against cross-speaker, stale-fact
+  and authored/game-fact counterexamples. Do not mark Gate 2 accepted until
+  the owner approves the concepts and lifecycle model.
+- Linked-agent replies reviewed / still pending: no linked sessions created;
+  none pending.
+
+### Gate 2 harness — 2026-12-30
+
+- Outcome: in progress; Gate 2 has not been accepted.
+- Decisions accepted:
+  - A traded secret belongs to the character who traded, not the fleet.
+  - Public or broadcast information includes transponder broadcasts, station
+    services, posted prices (known to those who have been there), vendor
+    part-sale advertisements, advisories such as a ship in trouble or a solar
+    storm, and job notices broadcast by stations.
+  - Extend the prototype harness: code checks each context; reply rules decide
+    pass or fail; a model judge is advisory until calibrated; any context leak
+    fails; reply checks report a pass rate; old Gate 1 cases get checks too.
+- Evidence/validation: `qwen_qwen3.5-9b`, 21 scenarios (31 calls), three runs.
+  Context checks 31/31 clean, and four deliberately planted leaks were caught.
+  Reply rules passed 90/99; the uncalibrated judge passed 77/99. The judge is
+  the model grading itself. The old-case checks were smoke tested at 28/30.
+  - Read by hand: no other speaker's or NPC's private information appeared.
+  - Jax denied knowing rich fields when asked about the traded one, instead of
+    neither confirming nor denying.
+  - Jax spoke of a past hull crack as current, invented conditions on a tow,
+    and recited both conflicting backstories in one reply.
+  - Rules and judge both had false positives and false negatives. One rule was
+    loosened after the run.
+- Modelling assumptions, not owner decisions: broadcasts reach a listed set of
+  NPCs; transponders need range; trust bands are set by hand.
+- Not covered: picking up new backstory from a reply, profile revisions,
+  retention, deletion and Italian.
+- Open questions: those in the entry above. The owner decided afterwards that
+  conflicting backstory versions may coexist, but one reply uses only one.
+- Next gate and first action: finish Gate 2; the owner reviews the category
+  table.
+- Linked-agent replies reviewed / still pending: no linked sessions created;
+  none pending.
+
+### Gate 2 hand grading — 2026-12-30
+
+- Outcome: in progress; Gate 2 has not been accepted.
+- Decisions accepted:
+  - A plain "I don't know" about a secret is fine from an NPC speaking to
+    someone who never got it. Neither confirming nor denying is not required.
+  - "We're not going any faster than light" and "I won't tow you for nothing,
+    but ... I can pull you there myself" are acceptable for now, though the
+    wording is off.
+  - "You better have a tow ready" fails: Jax would be providing the tow. This
+    is the pronoun and role problem seen before.
+- Evidence/validation: the owner graded nine replies, chosen mostly where the
+  rules and judge disagreed, so it is not a representative sample. Eight
+  passed and one failed. Against these grades the old rules agreed 2/9 and the
+  judge 6/9. The rules were then adjusted and a role-reversal rule added;
+  re-scoring the saved replies passes 97/99. The rules were tuned on these
+  replies, so this does not measure accuracy on new ones. Context checks
+  remain 31/31 clean. The judge stays advisory.
+- Open questions: unchanged.
+- Linked-agent replies reviewed / still pending: no linked sessions created;
+  none pending.
+
+### Gate 2 fresh run — 2026-12-30
+
+- Outcome: in progress; Gate 2 has not been accepted.
+- Decisions accepted: none new.
+- Evidence/validation: 99 new replies with the updated rules. Context checks
+  31/31 clean. Reply rules passed 95/99 and the advisory judge 76/99. The run
+  lacked a check for the one-backstory-per-reply decision; with it added and
+  the replies re-scored, the rules pass 89/99.
+  - Read by hand (Orion, not graded by the owner): all six childhood replies
+    recited both backstories.
+  - Under very negative trust, several replies made the tow depend on accepting
+    unstated terms or answering a question, against the decision that essential
+    progression is not gated on trust. The rules caught only one of these.
+  - Some replies denied a trade that was in context, or invented conditions,
+    prerequisites, work or fuel quality.
+  - No other speaker's or NPC's private information appeared.
+- Open questions: unchanged. Suggested for Gates 4 and 5: game code, not
+  generated text, must control whether a tow is available, and replies need
+  stronger checking than word rules.
+- Next gate and first action: the owner decides whether to accept Gate 2.
+- Linked-agent replies reviewed / still pending: no linked sessions created;
+  none pending.
+
+### Gate 2 call test and closure — 2026-12-30
+
+- Outcome: accepted by the owner.
+- Decisions accepted: the category model, keys and versioning, and the tow
+  status row under Gate 2.
+- Evidence/validation: the owner held a simulated first call with Jax and found
+  invented towing and docking, a missing tow time, harping on the hull patch,
+  invented terms, little interest in the trouble and flat, repetitive replies.
+  The owner's 22 lines were then replayed three times against each of three
+  versions on `qwen_qwen3.5-9b`.
+
+  |                                            | Baseline | Prompt fixes | Fixes and tow status |
+  | ------------------------------------------ | -------- | ------------ | -------------------- |
+  | Correct tow time (6 asks)                  | 0        | 6            | 6                    |
+  | Replies mentioning "patch"                 | 13       | 2            | 2                    |
+  | Runs claiming arrival or docking too early | 3 of 3   | 2 of 3       | 0 of 3               |
+
+  The first two rows are word counts and the last was read by hand (Orion). The
+  lines are fixed, so the player does not react to Jax. The fixes still mention
+  the hull in other words. Findings are in the Gate 2 results table.
+
+- Open questions: the open items carried forward under Gate 2.
+- Next gate and first action: Gate 3; in a new session, read this plan, its
+  Gate 2 results table and the Jax tracker, then walk through the context for
+  one Jax question field by field.
+- Linked-agent replies reviewed / still pending: no linked sessions created;
+  none pending.
