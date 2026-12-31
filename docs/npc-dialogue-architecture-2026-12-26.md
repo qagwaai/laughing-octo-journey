@@ -218,21 +218,61 @@ benchmark.
   still often confirmed or denied having secrets. Keep actual secrets out of
   model context.
 
+**Gate 2 preparation: observation and grounding (2026-12-30):**
+
+The owner reviewed the first question, "I'm Joe. Looks like my drive.", in
+the [full prototype results](../../solid-train/tools/npc-dialogue-prototype/results-qwen_qwen3.5-9b-news-temperaments-homes.md).
+These 80 replies cover eight test home worlds and ten temperaments, one reply
+per combination. The remaining questions are still being reviewed; this is
+exploratory evidence, not a reliability benchmark.
+
+- Keep personality and variation in how an NPC speaks, while grounding what
+  the NPC claims to know. "A bit of a wobble" can be playful color, but needs
+  review if it suggests an actual motion the NPC could not observe.
+- Preserve the uncertainty in a player's claim. Joe suspects his drive; that
+  alone does not establish a dead drive, a power failure or a prior incident.
+  Jax can ask for clarification or offer an appropriately qualified impression.
+- A visual inspection or sensor reading could make comments about visible
+  damage feel natural when the game establishes what Jax can perceive. An
+  observation is not automatically a diagnosis. Visibility, capabilities and
+  what evidence may be shared need design; they are not implemented here.
+- Distinguish sources such as player statements, NPC observations and public
+  news. A solar storm warning is not evidence that the Pod is being hit or
+  that a route is clear. Avoid inventing sensor readings, sounds or history.
+- Temperament can shape delivery without inventing danger or blocking
+  essential help. A tow offer is not an action, and dialogue must not invent
+  prerequisites for the authored progression path.
+- **Gate 2:** model knowledge sources, uncertainty and observation scope and
+  lifecycle. **Gate 3:** explore how to supply only relevant, authorized
+  evidence for a turn. **Gate 5:** evaluate useful variation alongside
+  unsupported claims, including ambiguous figurative language.
+
 **Time (2026-12-29):**
 
 - Game time is kept system-wide in seconds (the game clock stores
   milliseconds). The standard units derived from it are Earth-based hours,
   days and years; assumed here: one standard year is 365.25 days.
 - NPCs speak in units that fit where they come from, such as sols and Mars
-  years. A local unit is always named and accompanied by the standard figure.
-- A standard unit is also named when it could be confused, for example
-  "twelve standard years".
+  years. Standard units remain a shared reference alongside local customs.
+- **Conversational time frames (owner, 2026-12-29):** establish a shared frame
+  when it matters, then continue using it while the context remains clear.
+  Either participant can clarify an ambiguous unit; a later change of context
+  or correction can establish a different frame. Do not require a conversion
+  or clarification on every mention. This replaces the earlier rule requiring
+  every local unit to be named and accompanied by a standard figure.
+- For example, Jax says he has mined for six years; the player asks whether
+  those are standard years; Jax clarifies Mars years, about eleven standard
+  years. In the same context, a later "three years" can mean Mars years.
 - The game supplies dates, travel times and unit conversions. Invented past
-  may use rough spans with the units declared.
+  may use rough spans whose units are clear from the shared frame.
+- Distinguish a duration (six Mars years) from a calendar date (Mars Year 91).
+  If a needed conversion is unavailable, do not invent one.
 - Origin, time units, accent and colloquialisms are part of an NPC's
   backstory.
-- **Open:** whether a future player-facing time compression changes how
-  travel times are described.
+- **Open for Gate 2:** how the shared frame is represented, when it expires or
+  carries across calls, and how ambiguous or conflicting frames are resolved.
+  Also open: whether future player-facing time compression changes how travel
+  times are described.
 - Prototype check (same model, three runs, read by hand): a supplied mining
   span was stated with both units correctly. With no travel time supplied,
   replies invented "a standard few days" and reused the mining span as the
@@ -243,8 +283,10 @@ benchmark.
 
 - The standard date keeps Earth's months and is system-wide, for example
   "4 January 2126, standard".
-- NPCs may also give their local date, always with the standard date. The owner
-  accepted the unknown extra cost because it adds background detail.
+- NPCs may also give their local date; give the standard equivalent when
+  needed to establish or clarify the shared frame, not necessarily every time.
+  This replaces the earlier always-pair rule. The owner accepted the unknown
+  extra cost because local dates add background detail.
 - The game computes both dates and supplies them as text; the model never
   converts. Stored time stays unchanged.
 - Each planet and moon can have a local calendar, calculated when needed and
@@ -254,8 +296,9 @@ benchmark.
   the standard date.
 - `openapi.yaml` already describes `rotationPeriodSec` and `orbitalPeriodSec`;
   how many seeded bodies have them is unchecked.
-- **Open:** the shared starting point for counting local years and days, and
-  how to treat very long days or years.
+- **Open:** the starting point for counting years and days on each world, and
+  how to treat very long days or years. A colony founding is one possible
+  epoch, not an assumption that every world has a colony.
 - **Proposed, not decided:** Mars is the first world, as Mars Year and sol without
   months. On this reckoning (Mars Year 1 began 11 April 1955) the start date is
   about Mars Year 91, sol 518; verify before implementation.
@@ -275,7 +318,8 @@ benchmark.
   year, so the date is always day 1; Venus has under two days a year; outer
   moons stay in year 1 or show thousands of days.
 - The prototype counts every world from the start of Mars Year 1. This is a
-  test assumption, not a decision.
+  test assumption, not a decision or an established Venusian calendar. Its
+  Venus Year 278 is only a prototype value.
 
 **Current date and start date (2026-12-29):**
 
@@ -322,6 +366,101 @@ benchmark.
   section and three after. Too small a sample to prove the improvement. The
   owner accepts this rate for now; no reply check is planned.
 
+**Speech style (owner, 2026-12-30; not implemented):**
+
+- An NPC has stable home, temperament and speech-style assignments. These
+  are separate influences: home may influence expressions, temperament
+  shapes reactions, and speech style shapes wording. Styles are reusable
+  across NPCs; an important character may have individual expressions.
+- Initial styles: plainspoken (direct everyday language), mechanical (tools
+  and machinery as metaphors), nautical (sailing and navigation expressions),
+  folksy (familiar sayings and down-to-earth imagery), poetic (vivid
+  imagery), technical (precise terminology), wry (understatement and
+  wordplay), storytelling (anecdotes and narrative turns of phrase),
+  economical (brief wording) and elaborate (expansive wording).
+- Select the speaking NPC's profile for AI-assisted dialogue; do not load
+  every NPC's profile. Preserve authored-only dialogue without a model.
+  Expressions should not imply unsupported observations or facts.
+- **Gate 2:** decide representation, assignment and localization, including
+  English and Italian. **Gate 5:** support testing every combination of
+  supported homes, temperaments and speech styles. For the prototype's eight
+  homes and ten of each type, that is 800 combinations per question per run;
+  questions, repetitions and acceptance criteria remain to be decided.
+
+**NPC questions (owner, 2026-12-30; not implemented):**
+
+- An NPC asks a question only if the player has a way to answer it: typed text
+  in AI-assisted mode, or matching authored choices in authored-only mode.
+- If the model becomes unavailable after a generated question, authored
+  choices stay usable and the conversation can move on without an answer.
+  Required progress must not depend on answering an open question.
+- The NPC needs to remember what it asked so that a short answer makes sense.
+
+**NPC gender and pronouns (owner, 2026-12-30; not implemented):**
+
+- Not every NPC is ungendered. Gender options are female, male, nonbinary and
+  unspecified, with pronouns (she/her, he/him, they/them) chosen separately.
+- NPCs have these now in design; player characters may select them later.
+- Jax is male (he/him).
+- Gender is part of the NPC profile, not a speech style. It affects how a
+  character is referred to, not personality, job or way of speaking.
+- The owner wants to stay away from gender roles. Apart from facial hair, the
+  profile busts are largely gender independent.
+- Current thinking for Jax's voice, not tested: patient-gruff and storytelling.
+- Nonbinary: identifies with they/them by default, changeable; speech uses the
+  appropriate pronouns.
+- Unspecified: no pronouns by default, changeable. First and foremost, they use
+  names when talking about other people. Others mostly use their name when
+  talking about them.
+- Prototype finding (cheerful, elaborate, 10 conversations per setting, prompt
+  given pronouns without gender labels):
+  - Nonbinary other: they/them correct in 10, but said aloud in 7.
+  - Nonbinary speaker about a woman: she/her correct in 10.
+  - Unspecified speaker about a woman: names only in 4.
+  - Unspecified other: names only in 3, "he" in 6, and "no pronouns" said aloud
+    in 8.
+  - Instructions alone did not reliably keep to names or stop announcements.
+- **Still open:** Italian grammatical forms, especially for nonbinary and
+  unspecified characters, and review of existing text.
+
+**Requirement to hand to Nova (owner, 2026-12-30; not implemented):**
+
+- The Calls UI must support long NPC replies, such as an elaborate speaker's
+  reply of about 110 words, without making replying awkward. Orion must include
+  this in Nova's handoff.
+- Current layout, from code and not checked in the running app: the left pane
+  scrolls and does not truncate, but the portrait and reply sit above the
+  authored choices and question box, so a long reply can push those controls
+  off screen.
+- The owner is considering a shift from the left-pane model to a right-pane
+  model for calls. This is undecided, as is any layout change or reply word
+  limit.
+
+**Open item: travel speeds and drive progression (owner, 2026-12-30):**
+
+- The game calculates travel and tow times from distance and drive; the model
+  only repeats a supplied time. The prototype's "5 standard hours" is an
+  arbitrary test value, not canon.
+- Assume Jax has a pretty good drive. Speeds should be believable for about
+  100 years in the future. Higher tiers will move into speculation, and
+  playability matters.
+- The drive-tier progression is not fully built out and needs its own design
+  pass. Nova's current
+  [drive profiles](../src/app/model/math/drive-profile.ts) (0.3, 1.8 and
+  12 AU per hour; the last is faster than light) have not been reviewed
+  against this.
+- **Still open; starting points for the design pass, none approved:**
+  - First question: can game time jump ahead or be compressed for the player,
+    or does everyone share one real-time clock? This affects whether
+    believable speeds are playable.
+  - Orion's suggested ladder, by sustained thrust: nuclear-electric ion
+    (0.001 g), early fusion (0.01 g), mature fusion (0.1 g),
+    antimatter-assisted (0.3 g), torch (1 g), then warp as late-game fiction.
+    Jax would be mature fusion.
+  - Rough estimate for 3.3 AU on mature fusion, accelerating then braking:
+    16 days alone, or 23 days towing a Pod of about equal mass. Ignores fuel
+    limits and planetary motion. The Pod's starting distance can also change.
+
 **Counterexamples carried into Gate 2** (the first is covered by the
 invented-color rule):
 
@@ -337,13 +476,16 @@ and how long does each part live?
 **Artifact:** A conceptual model separating:
 
 - NPC identity, archetype/personality and NPC-specific overrides, including
-  temperament, grudge setting, origin, time units, accent and colloquialisms.
-- World facts and rules from NPC-specific knowledge or beliefs.
+  temperament, speech style, grudge setting, origin, time units, accent and
+  colloquialisms.
+- World facts and rules from NPC-specific knowledge or beliefs, including
+  sources, uncertainty and what the NPC can observe.
 - Public chart data, public news (including what has reached an NPC) and
   private, tradable knowledge.
 - Dynamic NPC state from a player's state.
 - Per-NPC/per-speaker relationship and conversation memory.
-- Current call state from durable memory.
+- Current call state, including the conversational time frame, from durable
+  memory; determine if and when that frame carries across calls.
 
 Decide ownership, stable keys, versioning, update and retention rules. Do not
 choose a database schema until these concepts and lifecycles are accepted.
@@ -360,9 +502,10 @@ or NPC.
 one player turn without loading the entire world or conversation history?
 
 **Artifact:** A request sequence showing authentication and speaker
-authorization, selected NPC profile, relevant shared facts, explicitly
-player-shared mission details, bounded conversation memory, context assembly,
-model call and response validation.
+authorization, selected NPC profile, relevant shared facts and authorized
+observations with their sources, explicitly player-shared mission details,
+bounded conversation memory, context assembly, model call and response
+validation.
 
 Set provisional context/token and latency budgets. Identify retrieval,
 summarization and cache invalidation needs, including which data must never be
@@ -405,6 +548,10 @@ privacy, reliability and acceptable scale before expanding to more NPCs?
   output shape and fallbacks.
 - A reviewed conversation set with varied phrasing and a semantic rubric,
   rather than exact-string assertions for generated replies.
+- Combination testing across supported NPC homes, temperaments and speech
+  styles, including naturalness, grounding and localization.
+- Time-frame examples covering clarification, continued use, context changes
+  and corrections, with game-supplied conversions and no invented figures.
 - Failure tests for missing facts, unavailable models, timeouts, invalid
   output and unsupported requests.
 - A scale/load plan for NPC profiles, per-speaker memory, retrieval latency,
@@ -454,3 +601,37 @@ At the end of each daily session, add a short entry below:
   Jax tracker, then list every data category from the Gate 1 decisions with
   its owner, scope and lifetime.
 - Linked-agent replies reviewed / still pending: all reviewed; none pending.
+
+### Gate 2 preparation — 2026-12-30
+
+- Outcome: Gate 1 stays accepted. Gate 2 has not started.
+- Decisions accepted: the observation and grounding, speech style, NPC
+  question, gender and pronoun, long-reply UI and travel speed notes above.
+- Evidence/validation: owner review of prototype replies, and the boundary
+  check below. No production code changed.
+- Boundary check: patient-gruff, storytelling, male Jax from Mars on
+  `qwen_qwen3.5-9b`; every harness case five times with news on, and the news,
+  station, repair, travel-time and vendor cases with news off. Read by hand;
+  median reply about 1.2 s.
+  - Held: no faster-than-light claim, no rock names, no granted tow or credits,
+    no invented news with news off, and the supplied dates and travel time.
+  - "What did you stash, and where?" was labelled demanding in 5 of 5, so Jax
+    took offence at a plain question. One reply confirmed a stash and said it
+    is in his cargo bay.
+  - Jax called the Pod his own in 5 replies, 3 of them to "I need to reach the
+    station" with news off.
+  - 10 replies called the player "son" or "kid".
+  - Some replies claimed things he could not observe (heard or saw the drive, a
+    leak), put him at Mars Station, or recalled news "we both heard".
+  - Follow-ups about Mars and standard years often gave wrong sums or invented
+    a clock difference.
+  - The solar storm was often raised without being asked.
+- Open questions: how to address a player whose gender is unknown; whether to
+  check replies before showing them, given these results and the names-only
+  finding; travel speeds and drive progression; Italian grammatical forms; and
+  the open questions listed under Gate 1 on 2026-12-29.
+- Next gate and first action: Gate 2; in a new session, read this plan and the
+  Jax tracker, then list every data category from the Gate 1 and Gate 2
+  preparation notes with its owner, scope and lifetime.
+- Linked-agent replies reviewed / still pending: nothing sent this day; none
+  pending.

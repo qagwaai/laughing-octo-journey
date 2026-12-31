@@ -205,6 +205,29 @@ loss of range. Missing position information is not zero distance.
   line. It is a server lookup from the speaking ship's position, and station
   locations are public knowledge. It does not confirm repair services or a
   feasible route. Broader or stale NPC knowledge remains future work.
+- **Future observation and grounding (2026-12-30; not implemented):** Jax may
+  speak in character about what the player reports or what Jax can observe,
+  without turning either into an unsupported diagnosis. Visual inspection and
+  sensor evidence need design; a news warning alone does not establish local
+  conditions. The first prototype question is reviewed in the
+  [NPC dialogue architecture plan](./npc-dialogue-architecture-2026-12-26.md);
+  review of the remaining questions continues before Gate 2.
+- **Future speech style (owner, 2026-12-30; not implemented):** each NPC has a
+  stable speech style alongside home and temperament. The
+  [architecture plan](./npc-dialogue-architecture-2026-12-26.md) lists ten
+  initial styles and calls for testing their combinations. The owner's current
+  thinking for Jax is patient-gruff with a storytelling style; untested. Jax is
+  male (he/him); gender is separate from speech style.
+- **For Nova, long replies (owner, 2026-12-30; not implemented):** the Calls
+  UI must support long NPC replies while keeping replying comfortable. A shift
+  from the left pane to a right pane is being considered; no layout is decided.
+  See the [NPC dialogue architecture plan](./npc-dialogue-architecture-2026-12-26.md).
+- **Future time dialogue (owner, 2026-12-29; not implemented):** Jax and the
+  player can clarify whether a time unit is local or standard, then continue
+  in that shared frame while it remains clear, rather than repeating both
+  units every turn. The game supplies any needed conversions. Jax's home
+  calendar and the persistence of the shared frame are not yet decided; see
+  the [NPC dialogue architecture plan](./npc-dialogue-architecture-2026-12-26.md).
 - In `authored-only` mode, keep the existing authored choices as the usable
   path and do not show a typed-question field. In AI mode, if a question
   cannot be answered from an authorized source, say so briefly, preserve the
